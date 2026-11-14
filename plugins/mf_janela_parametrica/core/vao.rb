@@ -68,6 +68,19 @@ module MF
           a = [faixa[0], 0].min; b = [faixa[1], 0].max
           detectada = b - a if b - a > 0.4 # > 1 cm
         end
+        # Sem requadro ligado à face (ex.: face desenhada fora do grupo da
+        # parede): mede a parede com raios logo ao lado do vão. A face
+        # continua sendo o lado de fora; o raio diz para que lado fica a
+        # parede e quanto ela tem.
+        if detectada.nil? && (raio = espessura_por_raio(face, n))
+          d, esp = raio
+          n = d.reverse
+          y = d
+          x = y.cross(Z_AXIS).normalize
+          xs = pontos.map { |p| (p - p0).dot(x) }
+          detectada = esp
+          a = -esp; b = 0.0
+        end
         if detectada
           externo = b; interno = a                               # ao longo de n (para fora)
         else
@@ -83,6 +96,50 @@ module MF
           transformacao: Geom::Transformation.axes(origem, x, y, Z_AXIS),
           externo_ao_longo_n: externo
         }
+      end
+
+      ESPESSURA_MIN = 4.0  # cm — abaixo disso não é parede
+      ESPESSURA_MAX = 80.0
+
+      # Mede a parede por raios (Model#raytest): para cada aresta do vão,
+      # um ponto 3 cm fora dela, no plano da face; um raio começa 1 cm antes
+      # do plano e atravessa a parede. Vale se o primeiro toque for no próprio
+      # plano (a parede começa ali) e o segundo, a face do outro lado, estiver
+      # entre 4 e 80 cm. Devolve [direção para dentro da parede, espessura em
+      # polegadas] pela direção mais votada, ou nil.
+      def self.espessura_por_raio(face, n)
+        model = face.model
+        pontos = face.outer_loop.vertices.map(&:position)
+        cx = pontos.sum(&:x) / pontos.size
+        cy = pontos.sum(&:y) / pontos.size
+        cz = pontos.sum(&:z) / pontos.size
+        centro = Geom::Point3d.new(cx, cy, cz)
+        escala = ->(v, k) { Geom::Vector3d.new(v.x * k, v.y * k, v.z * k) }
+        votos = Hash.new { |h, k| h[k] = [] }
+        face.outer_loop.edges.each do |ed|
+          meio = Geom.linear_combination(0.5, ed.start.position, 0.5, ed.end.position)
+          fora = centro.vector_to(meio)
+          fora -= escala.(n, fora.dot(n))
+          next if fora.length < 0.01
+
+          p = meio.offset(fora, 3.cm)
+          [n, n.reverse].each do |d|
+            ini = p.offset(d.reverse, 1.cm)
+            t1 = model.raytest([ini, d], true)
+            next unless t1 && ini.distance(t1[0]) < 1.5.cm
+
+            t2 = model.raytest([t1[0].offset(d, 0.05.cm), d], true)
+            next unless t2
+
+            esp = t1[0].distance(t2[0])
+            votos[d == n ? :n : :contra] << esp if esp.between?(ESPESSURA_MIN.cm, ESPESSURA_MAX.cm)
+          end
+        end
+        lado, medidas = votos.max_by { |_, v| v.size }
+        return nil unless lado
+
+        medidas.sort!
+        [lado == :n ? n.clone : n.reverse, medidas[medidas.size / 2]]
       end
     end
   end
