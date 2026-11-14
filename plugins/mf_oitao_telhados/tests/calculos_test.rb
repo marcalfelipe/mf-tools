@@ -20,12 +20,12 @@ module MF
         assert_in_delta(esperado, obtido, TOLERANCIA, mensagem)
       end
 
-      # Caso confirmado manualmente em 2026-07-18: aresta criada no
-      # SketchUp com vão de 200 polegadas (508cm) e altura de 70 polegadas
-      # (177,8cm) — sem folga adicional nesse teste específico (ver
-      # comentário em core/calculos.rb sobre o que ainda falta validar).
+      # Caso confirmado manualmente em 2026-07-18: 200 polegadas (508cm) na
+      # horizontal, da beirada até a cumeeira (a METADE do vão), e altura de
+      # 70 polegadas (177,8cm): 70 / 200 = 0,35. O vão inteiro é 400 — sem
+      # folga adicional nesse teste específico.
       def test_caso_validado_manualmente_sem_folga
-        resultado = Calculos.altura_oitao(200.0, folga_pol: 0.0, inclinacao: 0.35)
+        resultado = Calculos.altura_oitao(400.0, folga_pol: 0.0, inclinacao: 0.35)
         assert_in_tolerance(70.0, resultado[:altura_pol])
       end
 
