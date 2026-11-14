@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MF Tools — ferramentas abertas para SketchUp</title>
+<meta name="description" content="Esquadrias de madeira paramétricas, telhado de oitão e limpeza de modelos para SketchUp. Código aberto, GPL-3.0.">
+<meta property="og:title" content="MF Tools — ferramentas abertas para SketchUp">
+<meta property="og:description" content="Janelas e portas de madeira paramétricas encaixadas no vão com um clique, telhado de oitão e MF Purge.">
+<meta property="og:image" content="img/esquadrias-na-parede.jpg">
+<style>
+  :root {
+    --fundo: #fbfaf7; --fundo-2: #f2efe8; --texto: #1c1917; --suave: #57534e; --borda: #e7e2d8;
+    --madeira: #9a5b2c; --madeira-2: #c27c43; --azul: #2563eb; --cartao: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #161412; --fundo-2: #1f1c19; --texto: #f5f1ea; --suave: #b8afa3; --borda: #34302b;
+            --madeira: #d08a52; --madeira-2: #e3a571; --azul: #60a5fa; --cartao: #22201d; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  img { max-width: 100%; height: auto; display: block; border-radius: 12px; }
+  a { color: var(--azul); }
+  .largura { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--fundo) 88%, transparent);
+        backdrop-filter: blur(8px); border-bottom: 1px solid var(--borda); }
+  nav .largura { display: flex; align-items: center; gap: 22px; height: 58px; }
+  nav .marca { font-weight: 800; letter-spacing: -0.02em; text-decoration: none; color: var(--texto); margin-right: auto; }
+  nav .marca span { color: var(--madeira); }
+  nav a.link { color: var(--suave); text-decoration: none; font-size: 15px; }
+  nav a.link:hover { color: var(--texto); }
+  .botao { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 600;
+           text-decoration: none; background: var(--madeira); color: #fff; border: 1px solid transparent; }
+  .botao:hover { filter: brightness(1.08); }
+  .botao.contorno { background: transparent; color: var(--texto); border-color: var(--borda); }
+  header.hero { padding: 64px 0 40px; }
+  .hero h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 18px; max-width: 16ch; }
+  .hero p.lead { font-size: 20px; color: var(--suave); max-width: 60ch; margin: 0 0 28px; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+  .demo { margin-top: 44px; background: var(--fundo-2); border: 1px solid var(--borda); border-radius: 18px; padding: 18px; }
+  .demo img { margin: 0 auto; border-radius: 10px; box-shadow: 0 18px 50px rgba(0,0,0,0.18); }
+  section { padding: 64px 0; border-top: 1px solid var(--borda); }
+  .rotulo { text-transform: uppercase; letter-spacing: 0.12em; font-size: 13px; font-weight: 700; color: var(--madeira); margin: 0 0 8px; }
+  h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 14px; }
+  h3 { font-size: 20px; margin: 0 0 8px; }
+  .intro { color: var(--suave); max-width: 66ch; margin: 0 0 34px; }
+  .grade { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 22px; }
+  .cartao p { margin: 0; color: var(--suave); font-size: 16px; }
+  .cartao .num { font-weight: 800; color: var(--madeira); font-size: 15px; margin-bottom: 6px; }
+  .duas { display: grid; gap: 28px; grid-template-columns: 1fr 1fr; align-items: center; margin-top: 34px; }
+  .duas.inverte > :first-child { order: 2; }
+  @media (max-width: 820px) { .duas { grid-template-columns: 1fr; } .duas.inverte > :first-child { order: 0; } nav a.link { display: none; } }
+  ul.lista { padding-left: 20px; margin: 0; } ul.lista li { margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; background: var(--cartao); border-radius: 12px; overflow: hidden; border: 1px solid var(--borda); }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--borda); vertical-align: top; }
+  th { background: var(--fundo-2); font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--suave); }
+  tr:last-child td { border-bottom: 0; }
+  .galeria { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 30px; }
+  figure { margin: 0; } figcaption { color: var(--suave); font-size: 14px; margin-top: 8px; }
+  code { background: var(--fundo-2); border: 1px solid var(--borda); padding: 1px 6px; border-radius: 6px; font-size: 0.92em; }
+  pre { background: var(--fundo-2); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; overflow-x: auto; font-size: 14px; }
+  .passos { counter-reset: p; list-style: none; padding: 0; margin: 0; }
+  .passos li { counter-increment: p; position: relative; padding-left: 44px; margin: 14px 0; }
+  .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+                       background: var(--madeira); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  footer { border-top: 1px solid var(--borda); padding: 34px 0 50px; color: var(--suave); font-size: 15px; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="largura">
+    <a class="marca" href="#">MF <span>Tools</span></a>
+    <a class="link" href="#esquadrias">Esquadrias</a>
+    <a class="link" href="#telhado">Telhado</a>
+    <a class="link" href="#purge">Purge</a>
+    <a class="link" href="#participe">Participe</a>
+    <a class="botao" href="https://github.com/marcalfelipe/mf-tools">GitHub</a>
+  </div>
+</nav>
+
+<div class="largura">
+  <header class="hero">
+    <p class="rotulo">Código aberto para SketchUp</p>
+    <h1>Janela e porta de madeira no vão, com um clique.</h1>
+    <p class="lead">Ferramentas feitas a partir do dia a dia de projeto e obra: esquadrias paramétricas que entram na
+      parede já com guarnição, moldura e pingadeira, telhado de oitão e limpeza de modelos pesados.</p>
+    <div class="acoes">
+      <a class="botao" href="https://github.com/marcalfelipe/mf-tools/releases/latest">Baixar os .rbz</a>
+      <a class="botao contorno" href="https://github.com/marcalfelipe/mf-tools">Ver o código</a>
+      <a class="botao contorno" href="#participe">Como participar</a>
+    </div>
+    <div class="demo"><img src="img/esquadrias-demo.gif" width="720" height="548" alt="Demonstração do diálogo Esquadrias MF"></div>
+  </header>
+</div>
+
+<section id="esquadrias">
+  <div class="largura">
+    <p class="rotulo">Esquadrias MF</p>
+    <h2>Selecione a face do vão. O resto vem pronto.</h2>
+    <p class="intro">Largura, altura e espessura da parede são lidas da própria face. A esquadria entra na parede a partir dela,
+      a face é apagada e a guarnição e a moldura ficam além do vão, como na obra.</p>
+    <div class="grade">
+      <div class="cartao"><div class="num">1 · Selecione</div><p>Feche o vão com uma face e selecione-a.</p></div>
+      <div class="cartao"><div class="num">2 · Escolha</div><p>Janela ou porta, modelo, acabamento, aberturas: clicando na própria prévia.</p></div>
+      <div class="cartao"><div class="num">3 · Encaixe</div><p><b>Encaixar no vão</b>: pronto no modelo, com um Desfazer só.</p></div>
+      <div class="cartao"><div class="num">4 · Edite quando quiser</div><p>Selecione a esquadria: ela volta ao diálogo. A Escala também redesenha.</p></div>
+    </div>
+
+    <div class="duas">
+      <div>
+        <h3>Prévia que responde ao clique</h3>
+        <table>
+          <tr><th>Clique em</th><th>Faz</th></tr>
+          <tr><td>Veneziana</td><td>abre 0 · 15 · 30 · 60 · 80 · 100 %, cada lado separado</td></tr>
+          <tr><td>Folha de correr</td><td>abre 0 · 50 · 100 %</td></tr>
+          <tr><td>2 / 4 folhas</td><td>troca a quantidade de folhas de correr</td></tr>
+          <tr><td>Folha da porta</td><td>troca o modelo</td></tr>
+          <tr><td>Puxador / setas</td><td>maçaneta ou barra; lado do puxador</td></tr>
+          <tr><td>Moldura</td><td>branca, madeira ou sem moldura</td></tr>
+        </table>
+      </div>
+      <figure><img src="img/dialogo-desmontada.png" width="900" height="640" alt="Vista desmontada no diálogo">
+        <figcaption>Vista desmontada: moldura, guarnição, caixa, folhas e venezianas, na mesma escala.</figcaption></figure>
+    </div>
+
+    <div class="duas inverte">
+      <div>
+        <h3>Modelos e acabamentos</h3>
+        <ul class="lista">
+          <li><b>Janela</b>: veneziana + correr ou só correr, com 2 ou 4 folhas; venezianas articuladas simétricas; pingadeira preta opcional.</li>
+          <li><b>Porta de entrada</b>: lisa, almofadada, frisos horizontais, com visor, frisos com montantes; maçaneta ou barra de inox.</li>
+          <li><b>Guarnição</b> nas duas faces (mín. 5 cm, padrão 7 cm) e <b>moldura</b> externa de um lado só.</li>
+          <li>Teca, Freijó, Imbuia, lâmina natural ou <b>alumínio branco</b>, com o veio no sentido do lado maior.</li>
+        </ul>
+      </div>
+      <figure><img src="img/esquadrias-na-parede.jpg" width="1400" height="605" alt="Porta e janela encaixadas numa parede">
+        <figcaption>Porta e janela encaixadas, com guarnição e moldura além do vão.</figcaption></figure>
+    </div>
+
+    <div class="galeria">
+      <figure><img src="img/janelas-aberturas.jpg" width="1400" height="605" alt="Janelas em diferentes aberturas" loading="lazy">
+        <figcaption>Venezianas com aberturas diferentes em cada lado.</figcaption></figure>
+      <figure><img src="img/portas.jpg" width="1400" height="787" alt="Porta fechada e aberta" loading="lazy">
+        <figcaption>Porta com frisos e barra vertical, fechada e aberta.</figcaption></figure>
+      <figure><img src="img/aluminio-e-porta.jpg" width="1400" height="605" alt="Janela de alumínio branco e porta escura" loading="lazy">
+        <figcaption>Janela de 4 folhas em alumínio branco e porta em Imbuia.</figcaption></figure>
+    </div>
+
+    <div class="duas">
+      <div>
+        <h3>Feito para não quebrar</h3>
+        <p class="intro" style="margin:0">Cada medida sai de uma fórmula. Antes de desenhar, o plano é conferido contra colisões
+          entre as peças em <b>todo o curso de abertura</b> das venezianas, das folhas de correr e da porta. A prévia do diálogo usa o
+          mesmo plano do 3D, e o redesenho é atômico: Desfazer e Refazer sempre voltam a um estado válido.</p>
+      </div>
+      <figure><img src="img/dialogo-porta.png" width="900" height="640" alt="Diálogo na aba Porta" loading="lazy">
+        <figcaption>Aba Porta: modelo, puxador, dobradiças e sentido de abertura.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="telhado">
+  <div class="largura">
+    <p class="rotulo">Oitão — Telhados</p>
+    <h2>Da altura do oitão ao telhado de duas águas.</h2>
+    <p class="intro">Selecione a face do contorno e as duas arestas paralelas do vão. O painel calcula a altura do pico e,
+      com um botão, gera a parede do oitão (15 cm) e o telhado (10 cm) com beiral nas laterais e nas pontas.
+      Inclinação e beiral são editáveis.</p>
+    <img src="img/telhado-regra.svg" width="820" height="420" alt="Esquema da regra do oitão" loading="lazy" style="background:#f8fafc">
+  </div>
+</section>
+
+<section id="purge">
+  <div class="largura duas">
+    <div>
+      <p class="rotulo">MF Purge SketchUp</p>
+      <h2>Modelo pesado demais para abrir?</h2>
+      <p class="intro">App portátil para Windows que remove componentes, materiais e texturas sem uso direto do arquivo
+        <code>.skp</code>, sem abrir o SketchUp. O original nunca é sobrescrito: uma cópia <code>*_PURGADO.skp</code> é criada e validada.</p>
+      <div class="acoes">
+        <a class="botao" href="https://github.com/marcalfelipe/mf-purge-sketchup/releases/latest">Baixar o MF Purge</a>
+        <a class="botao contorno" href="https://github.com/marcalfelipe/mf-tools/tree/main/purge">Código-fonte (MIT)</a>
+      </div>
+    </div>
+    <figure><img src="img/purge.jpg" width="1100" height="619" alt="Interface do MF Purge" loading="lazy"></figure>
+  </div>
+</section>
+
+<section id="instalar">
+  <div class="largura duas">
+    <div>
+      <p class="rotulo">Instalação</p>
+      <h2>Dois minutos.</h2>
+      <ol class="passos">
+        <li>Baixe <code>esquadrias-mf.rbz</code> e/ou <code>oitao-telhados.rbz</code> na <a href="https://github.com/marcalfelipe/mf-tools/releases/latest">última versão</a>.</li>
+        <li>No SketchUp: <b>Extensões › Extension Manager › Install Extension</b>.</li>
+        <li>Use a barra <b>MF — Ferramentas</b> (Exibir › Barras de ferramentas).</li>
+      </ol>
+    </div>
+    <div class="cartao">
+      <h3>Testado no SketchUp 2026 (Windows)</h3>
+      <p>Usa outra versão ou Mac? Conte numa issue se funcionou: isso ajuda todo mundo.</p>
+    </div>
+  </div>
+</section>
+
+<section id="participe">
+  <div class="largura">
+    <p class="rotulo">Participe</p>
+    <h2>Construído em conjunto.</h2>
+    <p class="intro">O código é aberto (GPL-3.0) para que qualquer pessoa possa usar, estudar, adaptar à realidade da sua região
+      e devolver melhorias. Não precisa programar para ajudar.</p>
+    <div class="grade">
+      <div class="cartao"><h3>Relate um problema</h3><p>Versão do SketchUp, passo a passo e um print.
+        <a href="https://github.com/marcalfelipe/mf-tools/issues/new?template=bug.yml">Abrir issue</a></p></div>
+      <div class="cartao"><h3>Sugira um modelo</h3><p>Porta pivotante, basculante, medidas da sua região… Foto ou croqui ajudam.
+        <a href="https://github.com/marcalfelipe/mf-tools/issues/new?template=ideia.yml">Sugerir</a></p></div>
+      <div class="cartao"><h3>Mande código</h3><p>Fork, branch, pull request. O guia explica como rodar sem instalar.
+        <a href="https://github.com/marcalfelipe/mf-tools/blob/main/CONTRIBUTING.md">CONTRIBUTING</a></p></div>
+      <div class="cartao"><h3>Converse</h3><p>Dúvidas de uso e ideias ainda soltas.
+        <a href="https://github.com/marcalfelipe/mf-tools/discussions">Discussions</a></p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="largura">
+    MF Tools · Esquadrias MF e Oitão — Telhados sob <a href="https://github.com/marcalfelipe/mf-tools/blob/main/LICENSE">GPL-3.0</a>,
+    MF Purge sob MIT. SketchUp é marca registrada da Trimble Inc.; projeto independente, sem vínculo com a Trimble.
+  </div>
+</footer>
+</body>
+</html>

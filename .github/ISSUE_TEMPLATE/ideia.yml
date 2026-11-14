@@ -1,0 +1,26 @@
+name: 💡 Ideia
+description: Novo modelo, opção, medida padrão ou melhoria
+labels: [ideia]
+body:
+  - type: dropdown
+    id: ferramenta
+    attributes:
+      label: Ferramenta
+      options:
+        - Esquadrias MF
+        - Oitão — Telhados
+        - MF Purge
+        - Nova ferramenta
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você gostaria
+      description: Como isso é feito na obra? Fotos, croquis e medidas usuais ajudam muito.
+    validations:
+      required: true
+  - type: textarea
+    id: uso
+    attributes:
+      label: Em que situação você usaria

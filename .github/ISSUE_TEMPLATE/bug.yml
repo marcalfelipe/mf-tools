@@ -1,0 +1,45 @@
+name: 🐞 Problema
+description: Algo não funcionou como esperado
+labels: [problema]
+body:
+  - type: dropdown
+    id: ferramenta
+    attributes:
+      label: Ferramenta
+      options:
+        - Esquadrias MF (janela)
+        - Esquadrias MF (porta)
+        - Oitão — Telhados
+        - MF Purge
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do SketchUp e sistema
+      placeholder: "SketchUp 2026, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: O que você fez
+      description: Passo a passo, com as medidas usadas.
+      placeholder: |
+        1. Selecionei a face do vão de 120 × 100
+        2. Abri o Esquadrias MF e escolhi Veneziana + correr (4 folhas)
+        3. Cliquei em Encaixar no vão
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que aconteceu e o que você esperava
+      description: Arraste prints aqui. Se houver erro no Console Ruby (Extensões › Developer › Console Ruby), cole o texto.
+    validations:
+      required: true
+  - type: textarea
+    id: arquivo
+    attributes:
+      label: Arquivo de exemplo (opcional)
+      description: Um .skp pequeno que reproduza o problema ajuda muito. Não envie projetos de clientes.

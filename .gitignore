@@ -1,0 +1,17 @@
+# Pacotes gerados por scripts/empacotar.ps1 (vão para as Releases)
+dist/
+
+# Arquivos de teste e backups do SketchUp
+*.skb
+*~.skp
+
+# Sistema / editores
+Thumbs.db
+.DS_Store
+.vscode/
+__pycache__/
+
+# MF Purge (ver purge/.gitignore)
+purge/bin/
+purge/obj/
+purge/artifacts/

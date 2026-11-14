@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Oitão — Altura</title>
+<style>
+  body { font-family: sans-serif; font-size: 13px; margin: 12px; color: #222; }
+  h1 { font-size: 14px; margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 4px 6px; border-bottom: 1px solid #ddd; }
+  td.rotulo { color: #555; width: 60%; }
+  td.valor { font-weight: bold; text-align: right; }
+  td.valor input {
+    width: 55px; text-align: right; font-weight: bold; font-size: 13px;
+    border: 1px solid #bbb; border-radius: 3px; padding: 2px 4px;
+  }
+  tr.destaque td { font-size: 15px; color: #1a7a1a; border-top: 2px solid #1a7a1a; }
+  button { margin-top: 10px; width: 100%; padding: 6px; }
+  button#btn-recalcular { background: #2563eb; color: white; border: none; font-weight: bold; }
+  button#btn-gerar { background: #c2410c; color: white; border: none; font-weight: bold; }
+  button#btn-gerar:disabled { background: #999; }
+  #status-gerar { font-size: 12px; margin-top: 6px; min-height: 16px; color: #555; }
+</style>
+</head>
+<body>
+  <h1>Altura do oitão</h1>
+  <table id="tabela-resultado">
+    <tr><td class="rotulo">Vão entre as arestas</td><td class="valor" id="v-vao">—</td></tr>
+    <tr>
+      <td class="rotulo">Beiral (por lado)</td>
+      <td class="valor"><input type="text" id="in-beiral" value="50"> cm</td>
+    </tr>
+    <tr><td class="rotulo">Vão com folga (2× beiral)</td><td class="valor" id="v-vao-folga">—</td></tr>
+    <tr><td class="rotulo">Metade do vão</td><td class="valor" id="v-metade">—</td></tr>
+    <tr>
+      <td class="rotulo">Inclinação</td>
+      <td class="valor"><input type="text" id="in-inclinacao" value="35"> %</td>
+    </tr>
+    <tr class="destaque"><td class="rotulo">Altura do oitão</td><td class="valor" id="v-altura">—</td></tr>
+  </table>
+  <button id="btn-recalcular">Recalcular</button>
+  <button id="btn-gerar">Gerar Telhado</button>
+  <div id="status-gerar"></div>
+  <button id="btn-fechar">Fechar</button>
+
+  <script>
+    function mostrarResultado(r) {
+      document.getElementById('v-vao').textContent = r.vao;
+      document.getElementById('v-vao-folga').textContent = r.vao_com_folga;
+      document.getElementById('v-metade').textContent = r.metade;
+      document.getElementById('v-altura').textContent = r.altura;
+      // beiral/inclinacao NÃO são reescritos aqui de propósito — são os
+      // campos que o usuário está editando; só refletimos o que ele
+      // digitou de volta se o Ruby normalizar/arredondar algo (r.beiral_cm
+      // e r.inclinacao_percentual vêm preenchidos mesmo assim, caso
+      // precise no futuro).
+    }
+
+    // Lê os campos editáveis. beiral_por_lado_cm: metade do que
+    // efetivamente é somado ao vão (o outro lado soma o mesmo valor) —
+    // ver core/calculos.rb sobre a folga total = 2x isso.
+    function lerParametros() {
+      var inclinacao = parseFloat(document.getElementById('in-inclinacao').value);
+      var beiral = parseFloat(document.getElementById('in-beiral').value);
+      return {
+        inclinacao_percentual: isNaN(inclinacao) ? 35 : inclinacao,
+        beiral_por_lado_cm: isNaN(beiral) ? 50 : beiral
+      };
+    }
+
+    // Chamado pelo Ruby depois que gerar_telhado tenta criar a parede e o
+    // telhado — ver ui/resultado_dialog.rb.
+    function mostrarStatusGeracao(mensagem) {
+      document.getElementById('status-gerar').textContent = mensagem;
+      document.getElementById('btn-gerar').disabled = false;
+    }
+
+    document.getElementById('btn-recalcular').addEventListener('click', function () {
+      var p = lerParametros();
+      sketchup.recalcular(p.inclinacao_percentual, p.beiral_por_lado_cm);
+    });
+
+    document.getElementById('btn-gerar').addEventListener('click', function () {
+      var p = lerParametros();
+      this.disabled = true;
+      document.getElementById('status-gerar').textContent = 'Gerando...';
+      sketchup.gerar_telhado(p.inclinacao_percentual, p.beiral_por_lado_cm);
+    });
+
+    document.getElementById('btn-fechar').addEventListener('click', function () {
+      sketchup.fechar();
+    });
+
+    window.addEventListener('load', function () {
+      sketchup.pronto();
+    });
+  </script>
+</body>
+</html>

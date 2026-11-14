@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Esquadrias MF</title>
+<style>
+  :root {
+    --azul: #2563eb;
+    --azul-escuro: #1d4ed8;
+    --texto: #1f2937;
+    --texto-suave: #6b7280;
+    --fundo: #ffffff;
+    --fundo-campo: #f3f4f6;
+    --borda: #d1d5db;
+    --fundo-previa: #eef2f6;
+    --erro: #b91c1c;
+    --ok: #047857;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    font-size: 13px;
+    color: var(--texto);
+    background: var(--fundo);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--borda);
+  }
+  header h1 { font-size: 15px; margin: 0; }
+  .segmentos { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+  .segmentos button {
+    border: 0; background: var(--fundo); padding: 6px 16px; font: inherit; cursor: pointer; color: var(--texto-suave);
+  }
+  .segmentos button + button { border-left: 1px solid var(--borda); }
+  .segmentos button.ativo { background: var(--azul); color: #fff; font-weight: 600; }
+  main { flex: 1; display: flex; min-height: 0; }
+  form {
+    width: 300px;
+    padding: 14px 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--borda);
+  }
+  .campo { margin-bottom: 10px; }
+  .campo label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--texto-suave);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin-bottom: 3px;
+  }
+  .campo select, .campo .com-unidade {
+    width: 100%;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    background: var(--fundo-campo);
+    font: inherit;
+  }
+  .campo select { padding: 6px 8px; }
+  .com-unidade { display: flex; align-items: center; overflow: hidden; }
+  .com-unidade input {
+    flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 8px; font: inherit;
+  }
+  .com-unidade span { padding: 0 8px; color: var(--texto-suave); font-size: 12px; }
+  .campo select:focus, .com-unidade:focus-within { outline: 2px solid var(--azul); outline-offset: -1px; }
+  section.previa { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .barra-previa {
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 16px;
+  }
+  .barra-previa .medidas { color: var(--texto-suave); }
+  .tela {
+    flex: 1; margin: 0 16px; background: var(--fundo-previa); border-radius: 10px; min-height: 0;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .tela svg { width: 100%; height: 100%; cursor: pointer; }
+  .tela.desatualizada svg { opacity: 0.35; }
+  /* Partes clicáveis da prévia: realce ao passar o mouse. */
+  .tela svg g[data-parte]:hover polygon { filter: brightness(1.18); }
+  .tela svg g[data-parte]:hover { outline: none; }
+  .dica-previa {
+    position: absolute; top: 10px; left: 12px; right: 12px; text-align: center;
+    font-size: 11px; color: var(--texto-suave); pointer-events: none;
+  }
+  /* Setas: lado do puxador (porta, vista montada). */
+  .setas {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 18px; align-items: center;
+  }
+  .setas.visivel { display: flex; }
+  .seta {
+    width: 64px; height: 34px; border: 0; background: transparent; cursor: pointer; padding: 0;
+    opacity: 0.35; transition: opacity 0.15s, transform 0.15s;
+  }
+  .seta:hover { opacity: 0.7; transform: scale(1.06); }
+  .seta.ativa { opacity: 1; }
+  .seta svg { width: 100%; height: 100%; }
+  .setas-rotulo { font-size: 11px; color: var(--texto-suave); text-align: center; }
+  /* Botões de folhas de correr (janela, vista montada). */
+  .folhas { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: none; }
+  .folhas.visivel { display: inline-flex; }
+  .folhas button { background: var(--fundo); }
+  .aviso {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px 10px; border-radius: 6px;
+    background: #fef2f2; color: var(--erro); border: 1px solid #fecaca; display: none;
+  }
+  footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  }
+  .status { color: var(--ok); min-height: 1em; }
+  .botao {
+    border: 0; border-radius: 8px; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--azul); color: #fff;
+  }
+  .botao:hover { background: var(--azul-escuro); }
+  .botao:disabled { background: #9ca3af; cursor: default; }
+  .botao.secundario { background: var(--fundo-campo); color: var(--texto); border: 1px solid var(--borda); }
+  .vao {
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 8px;
+    padding: 8px 10px; margin-bottom: 12px; font-size: 12px; line-height: 1.4;
+  }
+  .vao .campo { margin: 8px 0 6px; }
+  .vao.neutro { background: var(--fundo-campo); border-color: var(--borda); color: var(--texto-suave); }
+  .vao.erro { background: #fef2f2; border-color: #fecaca; color: var(--erro); }
+  .vao-aviso { color: #92400e; margin-top: 4px; }
+  .vao-dica { color: #1e40af; margin: 6px 0; font-size: 11px; }
+  .marcar { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Esquadrias MF</h1>
+  <div class="segmentos" id="produtos">
+    <button type="button" data-produto="janela" class="ativo">Janela</button>
+    <button type="button" data-produto="porta">Porta</button>
+  </div>
+</header>
+<main>
+  <form id="formulario" autocomplete="off"></form>
+  <section class="previa">
+    <div class="barra-previa">
+      <div class="segmentos" id="vistas">
+        <button type="button" data-vista="montada" class="ativo">Montada</button>
+        <button type="button" data-vista="desmontada">Desmontada</button>
+      </div>
+      <span class="medidas" id="medidas"></span>
+    </div>
+    <div class="tela" id="tela">
+      <div class="dica-previa" id="dica-previa"></div>
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="setas" id="setas">
+        <button type="button" class="seta" data-lado="esquerda" title="Puxador à esquerda">
+          <svg viewBox="0 0 64 34"><path d="M2 17 L22 2 L22 11 L62 11 L62 23 L22 23 L22 32 Z" fill="#111827"/></svg>
+        </button>
+        <span class="setas-rotulo">lado do<br>puxador</span>
+        <button type="button" class="seta" data-lado="direita" title="Puxador à direita">
+          <svg viewBox="0 0 64 34"><path d="M62 17 L42 2 L42 11 L2 11 L2 23 L42 23 L42 32 Z" fill="#111827"/></svg>
+        </button>
+      </div>
+      <div class="segmentos folhas" id="folhas">
+        <button type="button" data-folhas="2">2 folhas</button>
+        <button type="button" data-folhas="4">4 folhas</button>
+      </div>
+      <div class="aviso" id="aviso"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <span class="status" id="status">Vista de fora, com tudo fechado.</span>
+  <div>
+    <button type="button" class="botao secundario" onclick="sketchup.fechar()">Fechar</button>
+    <button type="button" class="botao" id="inserir">Inserir no SketchUp</button>
+  </div>
+</footer>
+<script>
+  let config = null;
+  let produto = 'janela';
+  let vista = 'montada';
+  let ultimo = null;
+  const valores = { janela: {}, porta: {} };
+  let espera = null;
+
+  // Vão pré-selecionado (face fechando o vão): medidas + opções de encaixe.
+  let vao = null;
+
+  function iniciar(cfg) {
+    config = cfg;
+    for (const p of ['janela', 'porta']) {
+      for (const c of cfg[p].campos) valores[p][c.chave] = c.padrao;
+    }
+    valores.janela.modelo_janela = 1;
+    definirVao(cfg.vao, false);
+    if (cfg.edicao) return editarEsquadria(cfg.edicao);
+    montarFormulario();
+    pedirPrevia();
+  }
+
+  // --- Editar uma esquadria já inserida ----------------------------------
+  // O Ruby manda os parâmetros da esquadria selecionada; o botão passa a
+  // atualizar aquela peça (só enquanto a aba for a do mesmo produto).
+  let editando = null;
+
+  function editarEsquadria(d) {
+    if (!d) return;
+    produto = d.produto;
+    trocarSegmento('produtos', 'produto', produto);
+    for (const [k, v] of Object.entries(d.params)) valores[produto][k] = v;
+    vao = null; erroVao = null;
+    editando = { produto: d.produto, nome: d.nome };
+    atualizarBotao();
+    mostrarStatus(`Editando: ${d.nome}`);
+    montarFormulario();
+    pedirPrevia();
+  }
+
+  function sairDaEdicao() {
+    if (!editando) return;
+    editando = null;
+    atualizarBotao();
+    mostrarStatus('Nada selecionado — o botão insere uma esquadria nova.');
+    montarFormulario();
+  }
+
+  function editandoEsta() { return !!(editando && editando.produto === produto); }
+
+  function atualizarBotao() {
+    const btn = document.getElementById('inserir');
+    if (btn) btn.textContent = editandoEsta() ? 'Atualizar esquadria' : (vao ? 'Encaixar no vão' : 'Inserir no SketchUp');
+  }
+
+  function definirVao(v, redesenhar = true) {
+    vao = v && !v.erro ? v : null;
+    if (vao) {
+      for (const p of ['janela', 'porta']) {
+        valores[p].largura = vao.largura;
+        valores[p].altura = vao.altura;
+        if (vao.profundidade) valores[p].profundidade = vao.profundidade;
+      }
+    }
+    if (v) editando = null;           // selecionou uma face: modo vão
+    atualizarBotao();
+    if (v && v.erro) mostrarStatus(v.erro);
+    else if (vao && config) mostrarStatus(`Vão: ${fmt(vao.largura)} × ${fmt(vao.altura)} cm${vao.profundidade ? ` · parede ${fmt(vao.profundidade)} cm` : ''}`);
+    erroVao = v && v.erro ? v.erro : null;
+    if (redesenhar && config) { montarFormulario(); pedirPrevia(); }
+  }
+  let erroVao = null;
+
+  function blocoVao() {
+    if (editandoEsta()) {
+      return `<div class="vao"><strong>Editando:</strong> ${editando.nome}
+        <div class="vao-dica">Mude o que quiser e clique em Atualizar. Clique no vazio do SketchUp para inserir uma nova.</div></div>`;
+    }
+    if (!vao) {
+      return erroVao ? `<div class="vao erro">${erroVao}</div>` :
+        `<div class="vao neutro">Dica: selecione uma face fechando o vão antes de abrir, para a esquadria já sair encaixada.</div>`;
+    }
+    const parede = vao.profundidade ? ` · parede ${fmt(vao.profundidade)} cm` : ' · parede não detectada (use o campo de profundidade)';
+    return `<div class="vao">
+      <strong>Vão selecionado: ${fmt(vao.largura)} × ${fmt(vao.altura)} cm</strong>${parede}
+      ${vao.aviso ? `<div class="vao-aviso">${vao.aviso}</div>` : ''}
+      <div class="vao-dica">A face selecionada é o lado de fora; a esquadria entra na parede a partir dela e a face é apagada.</div>
+    </div>`;
+  }
+
+  function fmt(n) { return Number(n).toLocaleString('pt-BR'); }
+
+  function campoHtml(c) {
+    const id = 'campo_' + c.chave;
+    const v = valores[produto][c.chave];
+    if (c.opcoes) {
+      const opts = c.opcoes.map(([val, nome]) =>
+        `<option value="${val}" ${Number(v) === val ? 'selected' : ''}>${nome}</option>`).join('');
+      return `<div class="campo"><label for="${id}">${c.rotulo}</label><select id="${id}" data-chave="${c.chave}">${opts}</select></div>`;
+    }
+    const unidade = c.tipo === 'comprimento' ? 'cm' : (c.rotulo.includes('%') ? '%' : '');
+    return `<div class="campo"><label for="${id}">${c.rotulo.replace(' (%)', '')}</label>
+      <div class="com-unidade"><input id="${id}" type="number" step="0.5" data-chave="${c.chave}" value="${v}"><span>${unidade}</span></div></div>`;
+  }
+
+  function montarFormulario() {
+    const cfg = config[produto];
+    let html = blocoVao();
+    if (produto === 'janela') {
+      html += campoHtml({ chave: 'modelo_janela', rotulo: 'Modelo da janela', opcoes: cfg.modelos });
+    }
+    html += cfg.campos.map(campoHtml).join('');
+    const form = document.getElementById('formulario');
+    form.innerHTML = html;
+    form.querySelectorAll('[data-chave]').forEach(el => {
+      el.addEventListener('input', aoMudar);
+      el.addEventListener('change', aoMudar);
+    });
+  }
+
+  function aoMudar(ev) {
+    valores[produto][ev.target.dataset.chave] = ev.target.value;
+    clearTimeout(espera);
+    espera = setTimeout(pedirPrevia, 180);
+  }
+
+  function pedido() {
+    return JSON.stringify({ produto, params: valores[produto], vao: !!vao, editar: editandoEsta() });
+  }
+
+  function pedirPrevia() {
+    document.getElementById('tela').classList.add('desatualizada');
+    sketchup.previa(pedido());
+  }
+
+  function mostrarErro(msg) {
+    const aviso = document.getElementById('aviso');
+    aviso.textContent = msg;
+    aviso.style.display = 'block';
+    document.getElementById('inserir').disabled = true;
+  }
+
+  function mostrarStatus(msg) {
+    document.getElementById('status').textContent = msg;
+  }
+
+  function cor(rgb) { return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`; }
+
+  function limites(formas) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const f of formas) for (const [x, z] of f.pts) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    return { x0, x1, z0, z1 };
+  }
+
+  function poligono(f, dx, dz) {
+    const pts = f.pts.map(([x, z]) => `${(x + dx).toFixed(2)},${(-(z + dz)).toFixed(2)}`).join(' ');
+    return `<polygon points="${pts}" fill="${cor(f.cor)}" fill-opacity="${f.op}" stroke="rgba(0,0,0,0.45)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  }
+
+  // Formas seguidas da mesma parte viram UM grupo: a veneziana de cada lado
+  // é um sólido só (acende e responde ao clique inteira, não peça por peça).
+  function grupos(formas, dx, dz) {
+    let html = '', atual = undefined;
+    for (const f of formas) {
+      const parte = f.parte || null;
+      if (parte !== atual) {
+        if (atual !== undefined) html += '</g>';
+        html += parte ? `<g data-parte="${parte}">` : '<g>';
+        atual = parte;
+      }
+      html += poligono(f, dx, dz);
+    }
+    return atual !== undefined ? html + '</g>' : html;
+  }
+
+  // --- Prévia clicável ------------------------------------------------
+  // Clicar numa parte troca a opção ligada a ela e redesenha; clicar no
+  // fundo (ou na folha) troca o modelo. Tudo passa pelos mesmos campos do
+  // formulário, então o que se clica aparece no formulário também.
+  function campo(chave) {
+    if (chave === 'modelo_janela') return { opcoes: config.janela.modelos };
+    return config[produto].campos.find(c => c.chave === chave);
+  }
+
+  function proximo(chave, ordem = null) {
+    const c = campo(chave);
+    if (!c || !c.opcoes) return;
+    const valores_ = ordem || c.opcoes.map(o => o[0]);
+    const atual = Number(valores[produto][chave]);
+    const i = valores_.indexOf(atual);
+    const novo = valores_[(i + 1) % valores_.length];
+    valores[produto][chave] = novo;
+    const nome = (c.opcoes.find(o => o[0] === novo) || [novo, novo])[1];
+    mostrarStatus(`${(c.rotulo || 'Modelo').replace(/ \(.*\)$/, '')}: ${nome}`);
+    montarFormulario();
+    pedirPrevia();
+  }
+
+  const ACOES = {
+    porta: { fundo: 'modelo', folha: 'modelo', puxador: 'puxador', moldura: 'moldura' },
+    janela: { fundo: 'modelo_janela', moldura: 'moldura', pingadeira: 'pingadeira',
+              veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' }
+  };
+
+  // Aberturas (0 = fechada, 100 = aberta): cada clique vai para o próximo
+  // passo da lista e, depois de 100, volta a 0.
+  const PASSOS_ABERTURA = {
+    abertura_esquerda: [0, 15, 30, 60, 80, 100],
+    abertura_direita: [0, 15, 30, 60, 80, 100],
+    abertura_correr: [0, 50, 100]
+  };
+  const NOMES_ABERTURA = {
+    abertura_esquerda: 'Veneziana esquerda', abertura_direita: 'Veneziana direita', abertura_correr: 'Folha de correr'
+  };
+
+  function ciclarAbertura(chave) {
+    const passos = PASSOS_ABERTURA[chave];
+    const atual = Number(valores[produto][chave]) || 0;
+    const novo = passos.find(p => p > atual + 1e-6);
+    valores[produto][chave] = novo === undefined ? passos[0] : novo;
+    const v = valores[produto][chave];
+    mostrarStatus(`${NOMES_ABERTURA[chave]}: ${v}% ${v === 0 ? '(fechada)' : v === 100 ? '(aberta)' : ''}`);
+    montarFormulario();
+    pedirPrevia();
+  }
+
+  document.getElementById('svg').addEventListener('click', ev => {
+    if (!config || vista !== 'montada') return;
+    const grupo = ev.target.closest ? ev.target.closest('[data-parte]') : null;
+    const parte = (grupo && grupo.dataset.parte) || 'fundo';
+    const chave = ACOES[produto][parte] || ACOES[produto].fundo;
+    if (PASSOS_ABERTURA[chave]) return ciclarAbertura(chave);
+    // Moldura: Branca → Madeira → Não → Branca.
+    proximo(chave, chave === 'moldura' ? [1, 2, 0] : null);
+  });
+
+  // 2 / 4 folhas de correr: mantém o que já está escolhido de veneziana.
+  // Modelos: 1 = veneziana + 2, 2 = veneziana + 4, 3 = correr 2, 4 = correr 4.
+  document.getElementById('folhas').addEventListener('click', ev => {
+    const n = Number(ev.target.dataset.folhas);
+    if (!n) return;
+    const comVeneziana = [1, 2].includes(Number(valores.janela.modelo_janela));
+    valores.janela.modelo_janela = comVeneziana ? (n === 2 ? 1 : 2) : (n === 2 ? 3 : 4);
+    mostrarStatus(`${n} folhas de correr.`);
+    montarFormulario();
+    pedirPrevia();
+  });
+
+  // Setas: lado do puxador, visto de fora. Dobradiça à esquerda → puxador
+  // à direita (e vice-versa).
+  document.getElementById('setas').addEventListener('click', ev => {
+    const botao = ev.target.closest('.seta');
+    if (!botao) return;
+    const dobradica = botao.dataset.lado === 'esquerda' ? 2 : 1;
+    if (Number(valores.porta.dobradica) === dobradica) return;
+    valores.porta.dobradica = dobradica;
+    mostrarStatus(`Puxador à ${botao.dataset.lado}.`);
+    montarFormulario();
+    pedirPrevia();
+  });
+
+  function atualizarControlesPrevia() {
+    const janela = produto === 'janela' && vista === 'montada';
+    document.getElementById('folhas').classList.toggle('visivel', janela);
+    const nf = [2, 4].includes(Number(valores.janela.modelo_janela)) ? 4 : 2;
+    document.querySelectorAll('#folhas button').forEach(b => b.classList.toggle('ativo', Number(b.dataset.folhas) === nf));
+    const porta = produto === 'porta' && vista === 'montada';
+    document.getElementById('setas').classList.toggle('visivel', porta);
+    const ladoPuxador = Number(valores.porta.dobradica) === 2 ? 'esquerda' : 'direita';
+    document.querySelectorAll('.seta').forEach(b => b.classList.toggle('ativa', b.dataset.lado === ladoPuxador));
+    document.getElementById('dica-previa').textContent = vista !== 'montada' ? '' :
+      (produto === 'porta'
+        ? 'Clique na folha para trocar o modelo · no puxador para o tipo · na moldura para o acabamento'
+        : 'Clique numa veneziana para abrir (0 · 15 · 30 · 60 · 80 · 100%) · nas folhas de correr · no fundo troca o modelo');
+  }
+
+  function desenhar(dados) {
+    ultimo = dados;
+    document.getElementById('aviso').style.display = 'none';
+    document.getElementById('inserir').disabled = false;
+    document.getElementById('tela').classList.remove('desatualizada');
+    document.getElementById('medidas').textContent =
+      `${Number(dados.largura).toLocaleString('pt-BR')} × ${Number(dados.altura).toLocaleString('pt-BR')} cm`;
+    const svg = document.getElementById('svg');
+    let corpo = '';
+    let caixa;
+    if (vista === 'montada') {
+      corpo = grupos(dados.formas, 0, 0);
+      caixa = limites(dados.formas);
+    } else {
+      // Desmontada: cada grupo de peças numa célula de uma grade (todas do
+      // mesmo tamanho, na mesma escala), centralizado, com o nome embaixo.
+      const celulas = dados.ordem.map(cat => ({ cat, formas: dados.formas.filter(f => f.cat === cat) }))
+                                .filter(g => g.formas.length)
+                                .map(g => ({ ...g, b: limites(g.formas) }));
+      const colunas = celulas.length <= 4 ? 2 : 3;
+      const cw = Math.max(...celulas.map(g => g.b.x1 - g.b.x0));
+      const ch = Math.max(...celulas.map(g => g.b.z1 - g.b.z0));
+      const tamTexto = Math.max(cw, ch) * 0.075;
+      const gx = cw * 0.18, gz = tamTexto * 2.6;
+      celulas.forEach((g, i) => {
+        const col = i % colunas, lin = Math.floor(i / colunas);
+        const cx = col * (cw + gx) + cw / 2;           // centro da célula
+        const zBase = -lin * (ch + gz);                // base da célula
+        const dx = cx - (g.b.x0 + g.b.x1) / 2;
+        const dz = zBase + (ch - (g.b.z1 - g.b.z0)) / 2 - g.b.z0;
+        corpo += grupos(g.formas, dx, dz);
+        corpo += `<text x="${cx.toFixed(1)}" y="${(-zBase + tamTexto * 1.3).toFixed(1)}"
+          font-size="${tamTexto.toFixed(1)}" text-anchor="middle" fill="#374151" font-weight="600">${g.cat}</text>`;
+      });
+      const linhas = Math.ceil(celulas.length / colunas);
+      caixa = { x0: 0, x1: colunas * cw + (colunas - 1) * gx, z0: -(linhas - 1) * (ch + gz) - tamTexto * 1.8, z1: ch };
+    }
+    const margem = Math.max(caixa.x1 - caixa.x0, caixa.z1 - caixa.z0) * 0.06;
+    // Espaço embaixo para as setas do puxador (porta montada) e em cima
+    // para a dica, sem cobrir o desenho.
+    const extraBaixo = vista === 'montada' ? (caixa.z1 - caixa.z0) * (produto === 'porta' ? 0.16 : 0.18) : 0;
+    const extraCima = vista === 'montada' ? (caixa.z1 - caixa.z0) * 0.06 : 0;
+    svg.setAttribute('viewBox',
+      `${caixa.x0 - margem} ${-caixa.z1 - margem - extraCima} ${caixa.x1 - caixa.x0 + 2 * margem} ${caixa.z1 - caixa.z0 + 2 * margem + extraBaixo + extraCima}`);
+    svg.innerHTML = corpo;
+    atualizarControlesPrevia();
+  }
+
+  function trocarSegmento(grupoId, attr, valor) {
+    document.querySelectorAll(`#${grupoId} button`).forEach(b => b.classList.toggle('ativo', b.dataset[attr] === valor));
+  }
+
+  document.getElementById('produtos').addEventListener('click', ev => {
+    const p = ev.target.dataset.produto;
+    if (!p || p === produto) return;
+    produto = p;
+    trocarSegmento('produtos', 'produto', p);
+    atualizarBotao();
+    montarFormulario();
+    pedirPrevia();
+  });
+
+  document.getElementById('vistas').addEventListener('click', ev => {
+    const v = ev.target.dataset.vista;
+    if (!v || v === vista) return;
+    vista = v;
+    trocarSegmento('vistas', 'vista', v);
+    if (ultimo) desenhar(ultimo);
+  });
+
+  document.getElementById('inserir').addEventListener('click', () => {
+    mostrarStatus('Inserindo…');
+    sketchup.inserir(pedido());
+  });
+
+  window.addEventListener('load', () => sketchup.pronto());
+</script>
+</body>
+</html>
