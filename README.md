@@ -22,8 +22,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/esquadrias-demo.gif" width="760" alt="Demonstração do Esquadrias MF: abrindo venezianas, folhas de correr, trocando modelo da porta e editando uma janela já inserida">
+  <img src="docs/img/esquadrias-sketchup.gif" width="860" alt="No SketchUp: seleciona a face do vão, abre o Esquadrias MF, encaixa porta e janela, edita uma esquadria já inserida, usa a Escala e abre a porta e as venezianas">
 </p>
+<p align="center"><sub>Tudo acontece dentro do SketchUp: selecionar o vão → escolher → encaixar → editar → Escala.</sub></p>
 
 | Ferramenta | O que faz | Onde está |
 |---|---|---|
@@ -47,7 +48,7 @@ vê a prévia e insere no modelo. Tudo continua editável depois.
 
 As medidas do vão são as da **caixa** da esquadria. Guarnição e moldura ficam **além** do vão, como na obra.
 
-<p align="center"><img src="docs/img/esquadrias-na-parede.jpg" width="760" alt="Porta e janela encaixadas numa parede"></p>
+<p align="center"><img src="docs/img/fachada.jpg" width="860" alt="Fachada com três janelas e uma porta encaixadas nos vãos"></p>
 
 ### Prévia clicável
 
@@ -64,6 +65,8 @@ Você mexe direto no desenho, sem procurar o campo certo no formulário:
 | Moldura | branca → madeira → sem moldura | branca → madeira → sem moldura |
 
 A vista **Desmontada** mostra cada grupo de peças separado: moldura, guarnição, caixa, folhas e venezianas.
+
+<p align="center"><img src="docs/img/esquadrias-demo.gif" width="720" alt="O diálogo: abrindo as venezianas clique a clique, 4 folhas, vista desmontada, porta e edição"></p>
 
 <p align="center">
   <img src="docs/img/dialogo-vao.png" width="49%" alt="Diálogo com vão selecionado">
@@ -97,11 +100,12 @@ A vista **Desmontada** mostra cada grupo de peças separado: moldura, guarniçã
 - Acabamentos: Teca, Madeira clara (Freijó), Madeira escura (Imbuia), Lâmina natural e **Alumínio branco**.
 
 <p align="center">
-  <img src="docs/img/janelas-aberturas.jpg" width="760" alt="Janelas com venezianas em diferentes aberturas">
+  <img src="docs/img/janela-venezianas.jpg" width="49%" alt="Janela em Imbuia com as venezianas abertas em ângulos diferentes, e janela de alumínio branco ao lado">
+  <img src="docs/img/porta.jpg" width="49%" alt="Porta com frisos e montantes, barra vertical e moldura de madeira">
 </p>
 <p align="center">
-  <img src="docs/img/portas.jpg" width="49%" alt="Porta com frisos e barra vertical, fechada e aberta">
-  <img src="docs/img/aluminio-e-porta.jpg" width="49%" alt="Janela de 4 folhas em alumínio branco e porta em madeira escura">
+  <img src="docs/img/aluminio.jpg" width="49%" alt="Janela de correr em alumínio branco, entre janelas de madeira">
+  <img src="docs/img/interno.jpg" width="49%" alt="Vista de dentro: porta aberta para dentro, guarnições e janelas">
 </p>
 
 ### Como funciona por dentro
