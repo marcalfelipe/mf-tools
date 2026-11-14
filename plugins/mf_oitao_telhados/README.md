@@ -3,12 +3,14 @@
 Calcula a altura do oitão e **gera a parede do oitão e o telhado de duas águas** a partir de uma face
 de referência e duas arestas paralelas selecionadas.
 
-![Esquema do oitão](../../docs/img/telhado-regra.svg)
+![Gerando o telhado](../../docs/img/oitao-telhado.gif)
 
 ## Como usar
 
 1. Selecione a **face** do contorno da construção (a face de cima das paredes, por exemplo) e as **duas
    arestas paralelas** que marcam o vão do oitão (Ctrl+clique para somar à seleção).
+   Para a cumeeira fora do centro, desenhe na face uma linha paralela às arestas onde ela vai ficar e
+   selecione as duas metades da face + as **3 linhas**.
 2. **Extensões › Oitão — Telhados › Oitão — Calcular Altura**, ou o botão da casinha na barra **MF — Ferramentas**.
 3. O painel mostra o vão medido, o vão com beiral, a metade e a altura do pico.
    **Inclinação (%)** e **Beiral (por lado, cm)** são editáveis; **Recalcular** atualiza os números.

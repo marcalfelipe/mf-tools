@@ -258,6 +258,7 @@ module MF
       # que o usuário validou manualmente (2026-07-18). Mais uma face
       # lateral por aresta ligando base e topo.
       def self.criar_agua_com_espessura(entities, agua_base_calculada, espessura_pol)
+        agua_base_calculada = sem_pontos_repetidos(agua_base_calculada)
         return 0 if agua_base_calculada.length < 3
 
         face_base = begin
@@ -302,6 +303,14 @@ module MF
         end
 
         faces_criadas
+      end
+
+      # Remove pontos consecutivos iguais (inclusive o último igual ao
+      # primeiro): Entities#add_face recusa polígonos com ponto repetido.
+      def self.sem_pontos_repetidos(pontos)
+        limpos = pontos.each_with_object([]) { |p, acc| acc << p unless acc.last && acc.last == p }
+        limpos.pop while limpos.length > 1 && limpos.last == limpos.first
+        limpos
       end
 
       # Separa um contorno fechado (já com pontos exatamente SOBRE a
@@ -371,6 +380,11 @@ module MF
 
           d1 = ridge_ponto.vector_to(p1).dot(perpendicular)
           d2 = ridge_ponto.vector_to(p2).dot(perpendicular)
+          # Ponta já SOBRE a cumeeira (ex.: a linha do eixo desenhada na
+          # face cria vértices nela): não insere de novo. Sem isto, o erro
+          # de arredondamento (d = ±1e-12) passava no teste de sinal e
+          # duplicava o ponto — e a água com ponto repetido não vira face.
+          next if d1.abs < TOLERANCIA_CRUZAMENTO || d2.abs < TOLERANCIA_CRUZAMENTO
           next unless (d1 * d2).negative? && (d1 - d2).abs > TOLERANCIA_CRUZAMENTO
 
           t = d1 / (d1 - d2)

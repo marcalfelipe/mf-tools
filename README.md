@@ -125,13 +125,24 @@ A vista **Desmontada** mostra cada grupo de peças separado: moldura, guarniçã
 
 ## Oitão — Telhados
 
-<p align="center"><img src="docs/img/telhado-regra.svg" width="760" alt="Esquema do oitão: vão, beiral, cumeeira e altura do pico"></p>
+<p align="center"><img src="docs/img/oitao-telhado.gif" width="860" alt="No SketchUp: seleciona a face de cima da casa e duas arestas, gera parede do oitão e telhado; depois com uma terceira linha como eixo da cumeeira"></p>
 
-1. Selecione a **face** do contorno da construção + as **duas arestas paralelas** que marcam o vão do oitão.
-2. **Extensões › Oitão — Telhados › Oitão — Calcular Altura** (ou o botão na barra **MF — Ferramentas**).
-3. O painel mostra vão, metade e altura do pico. **Inclinação (%)** e **beiral por lado (cm)** são editáveis.
+**Com 2 arestas: cumeeira no meio do vão**
+
+1. Entre no grupo da laje e selecione a **face de cima** das paredes.
+2. **Ctrl+clique nas duas arestas paralelas** que marcam o vão. A cumeeira fica paralela a elas, no meio.
+3. **Oitão — Calcular Altura** (botão da casinha na barra **MF — Ferramentas**): o painel mostra vão, metade e altura do pico.
+   **Inclinação (%)** e **beiral por lado (cm)** são editáveis.
 4. **Gerar Telhado** cria a **parede do oitão** (15 cm, seguindo a inclinação) e o **telhado de duas águas**
    (10 cm de espessura, beiral nas laterais e nas pontas).
+
+**Com 3 linhas: cumeeira onde você quiser**
+
+1. Desenhe na face uma linha **paralela** às arestas do vão, onde vai a cumeeira (ela divide a face em duas).
+2. Selecione as **duas metades** da face + as **3 linhas** (as duas do vão e a do eixo) e siga os passos 3 e 4.
+3. A altura do pico usa o lado maior; as duas águas ficam com a mesma inclinação.
+
+<p align="center"><img src="docs/img/telhado-regra.svg" width="700" alt="Esquema do oitão: vão, beiral, cumeeira e altura do pico"></p>
 
 Regra: `altura do pico = inclinação × (vão + 2 × beiral) / 2`, com 35 % (≈ 19,3°) e 50 cm por lado como padrão.
 Funciona com contornos não convexos (em "L", "Z") e rotacionados. Detalhes em
