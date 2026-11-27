@@ -18,7 +18,7 @@ module MF
         File.join(__dir__, 'mf_oitao_telhados', 'core')
       )
       extensao.creator     = 'MF Tools'
-      extensao.version     = '0.2.0'
+      extensao.version     = '0.2.1'
       extensao.copyright   = '2026 MF Tools — GPL-3.0'
       extensao.description =
         'Calcula a altura do oitão e gera a parede do oitão e o telhado de ' \
