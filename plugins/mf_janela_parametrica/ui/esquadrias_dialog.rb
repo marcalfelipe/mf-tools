@@ -10,7 +10,30 @@ module MF
   module JanelaParametrica
     module EsquadriasDialog
       # Na janela, "venezianas" e "folhas de correr" viram o seletor de modelo.
-      OCULTOS_JANELA = %i[venezianas folhas_correr].freeze
+      OCULTOS_JANELA = %i[venezianas folhas_correr balcao].freeze
+      # Porta-balcão = janela com balcao = 1 (sem pingadeira: não tem peitoril).
+      OCULTOS_BALCAO = %i[venezianas folhas_correr balcao pingadeira].freeze
+      # Porta interna: um modelo só de folha (lisa, maçaneta, sem moldura).
+      OCULTOS_INTERNA = %i[interna modelo puxador moldura moldura_larg].freeze
+
+      # Aba do diálogo → [módulo de geometria, título].
+      PRODUTOS = {
+        'janela' => [Geometria, 'Janela de Madeira'],
+        'balcao' => [Geometria, 'Porta-balcão'],
+        'porta' => [Porta::Geometria, 'Porta de Madeira'],
+        'porta_interna' => [Porta::Geometria, 'Porta interna'],
+        'portinhola' => [Portinhola::Geometria, 'Veneziana de alumínio (portinhola)'],
+        'pantografica' => [Pantografica::Geometria, 'Porta-balcão pantográfica'],
+        'aluminio3' => [Aluminio3::Geometria, 'Porta-balcão de alumínio'],
+        'banheiro' => [Banheiro::Geometria, 'Janela de banheiro']
+      }.freeze
+
+      # Produto → módulo de fórmulas (padrões e chaves válidas).
+      def self.formulas_de(produto)
+        { 'porta' => Porta::Formulas, 'porta_interna' => Porta::Formulas, 'portinhola' => Portinhola::Formulas,
+          'pantografica' => Pantografica::Formulas, 'aluminio3' => Aluminio3::Formulas,
+          'banheiro' => Banheiro::Formulas }.fetch(produto, Formulas)
+      end
 
       def self.mostrar
         selecao = Sketchup.active_model.selection
@@ -121,8 +144,16 @@ module MF
 
         produto = Ajuste.produto_de(@edicao)
         params = produto.ler(@edicao)
-        nome = produto == Porta::Geometria ? 'porta' : 'janela'
-        if nome == 'janela'
+        nome =
+          if produto == Porta::Geometria then params[:interna] == 1 ? 'porta_interna' : 'porta'
+          elsif produto == Portinhola::Geometria then 'portinhola'
+          elsif produto == Pantografica::Geometria then 'pantografica'
+          elsif produto == Aluminio3::Geometria then 'aluminio3'
+          elsif produto == Banheiro::Geometria then 'banheiro'
+          elsif params[:balcao] == 1 then 'balcao'
+          else 'janela'
+          end
+        if %w[janela balcao].include?(nome)
           venez = params[:venezianas] == 1
           quatro = params[:folhas_correr] == 4
           params = params.merge(modelo_janela: venez ? (quatro ? 2 : 1) : (quatro ? 4 : 3))
@@ -165,7 +196,15 @@ module MF
 
       def self.ao_previa(dialog, json)
         produto, params = ler_pedido(json)
-        dados = produto == 'porta' ? Previa.porta(params) : Previa.janela(params)
+        dados =
+          case produto
+          when 'porta', 'porta_interna' then Previa.porta(params)
+          when 'portinhola' then Previa.portinhola(params)
+          when 'pantografica' then Previa.pantografica(params)
+          when 'aluminio3' then Previa.aluminio3(params)
+          when 'banheiro' then Previa.banheiro(params)
+          else Previa.janela(params)
+          end
         dialog.execute_script("desenhar(#{dados.to_json});")
       rescue ArgumentError => e
         dialog.execute_script("mostrarErro(#{e.message.to_json});")
@@ -175,7 +214,7 @@ module MF
 
       def self.ao_inserir(dialog, json)
         produto, params = ler_pedido(json)
-        geometria, titulo = produto == 'porta' ? [Porta::Geometria, 'Porta de Madeira'] : [Geometria, 'Janela de Madeira']
+        geometria, titulo = PRODUTOS.fetch(produto)
         if JSON.parse(json)['editar'] && @edicao&.valid? && Ajuste.produto_de(@edicao) == geometria
           inst = editar(geometria, params)
           dialog.execute_script("mostrarStatus(#{"#{titulo.split.first} atualizada (#{inst.definition.name}).".to_json});")
@@ -202,10 +241,16 @@ module MF
         face = @vao[:face]
         raise ArgumentError, 'A face do vão não existe mais — selecione de novo e reabra.' unless face.valid?
 
-        padrao = (geometria == Geometria ? Formulas::PADRAO : Porta::Formulas::PADRAO)[:profundidade]
+        padrao = formulas_de(PRODUTOS.find { |_, (g, _)| g == geometria }&.first)::PADRAO[:profundidade]
         geo = Vao.geometria(face, (params[:profundidade] || padrao).cm)
         model = face.model
-        inst = geometria.criar(face.parent.entities, geo[:transformacao], params)
+        transformacao = geo[:transformacao]
+        # A portinhola (convenção da biblioteca Doplan) tem y = 0 na face
+        # EXTERNA; o vão entrega y = 0 na interna.
+        if geometria == Portinhola::Geometria
+          transformacao *= Geom::Transformation.translation([0, -(params[:profundidade] || padrao).cm, 0])
+        end
+        inst = geometria.criar(face.parent.entities, transformacao, params)
         if face.valid?
           model.start_operation('Apagar face do vão', true, false, true)
           face.erase!
@@ -226,13 +271,18 @@ module MF
       # JSON do formulário → [produto, params com chaves símbolo e números].
       def self.ler_pedido(json)
         dados = JSON.parse(json)
-        produto = dados['produto'] == 'porta' ? 'porta' : 'janela'
+        produto = PRODUTOS.key?(dados['produto']) ? dados['produto'] : 'janela'
         params = dados['params'].to_h { |k, v| [k.to_sym, Float(v.to_s.tr(',', '.'), exception: false)] }.compact
-        if produto == 'janela'
+        params[:interna] = produto == 'porta_interna' ? 1 : 0 if %w[porta porta_interna].include?(produto)
+        # Porta interna: modelo único (folha lisa, maçaneta, sem moldura) —
+        # esses campos nem aparecem no formulário.
+        params.merge!(Porta::Formulas::PADRAO_INTERNA.slice(*OCULTOS_INTERNA)) if produto == 'porta_interna'
+        if %w[janela balcao].include?(produto)
           modelo = Previa::MODELOS_JANELA.fetch(params.delete(:modelo_janela).to_i) { Previa::MODELOS_JANELA[1] }
           params.merge!(modelo[1])
+          params[:balcao] = produto == 'balcao' ? 1 : 0
         end
-        validos = (produto == 'porta' ? Porta::Formulas::PADRAO : Formulas::PADRAO).keys
+        validos = formulas_de(produto)::PADRAO.keys
         [produto, params.slice(*validos)]
       end
 
@@ -256,7 +306,34 @@ module MF
           },
           porta: {
             titulo: 'Porta',
-            campos: campos_para_js(Porta::Geometria::CAMPOS, Porta::Formulas::PADRAO)
+            campos: campos_para_js(Porta::Geometria::CAMPOS, Porta::Formulas::PADRAO, %i[interna])
+          },
+          porta_interna: {
+            titulo: 'Porta interna',
+            campos: campos_para_js(Porta::Geometria::CAMPOS, Porta::Formulas::PADRAO.merge(Porta::Formulas::PADRAO_INTERNA), OCULTOS_INTERNA)
+          },
+          balcao: {
+            titulo: 'Porta-balcão',
+            modelos: Previa::MODELOS_JANELA.map { |id, (nome, _)| [id, nome] },
+            campos: campos_para_js(OpcoesComponente::CAMPOS, Formulas::PADRAO.merge(Formulas::PADRAO_BALCAO), OCULTOS_BALCAO)
+          },
+          pantografica: {
+            titulo: 'Pantográfica',
+            campos: campos_para_js(Pantografica::Geometria::CAMPOS, Pantografica::Formulas::PADRAO)
+          },
+          aluminio3: {
+            titulo: 'Alumínio 3 folhas',
+            campos: campos_para_js(Aluminio3::Geometria::CAMPOS, Aluminio3::Formulas::PADRAO)
+          },
+          banheiro: {
+            titulo: 'Janela de banheiro',
+            campos: campos_para_js(Banheiro::Geometria::CAMPOS, Banheiro::Formulas::PADRAO)
+          },
+          portinhola: {
+            titulo: 'Veneziana',
+            # Medidas do formulário = VÃO; o osso (face selecionada) é vão + 2 × marco.
+            marco: Portinhola::Formulas::MARCO,
+            campos: campos_para_js(Portinhola::Geometria::CAMPOS, Portinhola::Formulas::PADRAO)
           }
         }
       end

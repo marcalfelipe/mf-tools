@@ -27,7 +27,8 @@ module MF
           moldura: ['Moldura', 'Moldura (lado oposto à abertura)', :lista, "&#{JanelaParametrica::Formulas::ACABAMENTOS_MOLDURA.map { |id, nome| "#{nome}=#{id}" }.join('&')}&"],
           moldura_larg: ['MolduraLargura', 'Largura da moldura', :comprimento],
           madeira: ['Acabamento', 'Acabamento', :lista, "&#{JanelaParametrica::Formulas::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
-          abertura: ['Abertura', 'Abertura da folha (%)', :numero]
+          abertura: ['Abertura', 'Abertura da folha (%)', :numero],
+          interna: ['Tipo', 'Tipo de porta', :lista, '&Externa=0&Interna=1&']
         }.freeze
 
         def self.criar(entities, transformacao, parametros = {})
@@ -89,7 +90,7 @@ module MF
 
         # Termina em " cm" (dígito final viraria contador numa colisão).
         def self.nome_definicao(params)
-          "Porta MF #{JG.tipo_acabamento(params[:madeira])} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
+          "Porta #{params[:interna] == 1 ? 'interna ' : ''}MF #{JG.tipo_acabamento(params[:madeira])} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
         end
 
         # --- montagem -----------------------------------------------------

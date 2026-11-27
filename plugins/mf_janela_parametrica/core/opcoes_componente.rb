@@ -34,7 +34,9 @@ module MF
         madeira: ['Acabamento', 'Acabamento', :lista, "&#{Formulas::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
         abertura_esquerda: ['AberturaEsquerda', 'Abertura veneziana esquerda (%)', :numero],
         abertura_direita: ['AberturaDireita', 'Abertura veneziana direita (%)', :numero],
-        abertura_correr: ['AberturaCorrer', 'Abertura da folha de correr (%)', :numero]
+        abertura_correr: ['AberturaCorrer', 'Abertura da folha de correr (%)', :numero],
+        # No fim da lista: o prefixo numérico dos campos antigos não muda.
+        balcao: ['Tipo', 'Tipo (porta-balcão vai até o piso)', :lista, '&Janela=0&Porta-balcão=1&']
       }.freeze
 
       UNIDADES = { comprimento: 'CENTIMETERS', lista: 'STRING', numero: 'FLOAT' }.freeze

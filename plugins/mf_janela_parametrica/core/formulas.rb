@@ -31,8 +31,15 @@ module MF
         pingadeira: 1,
         # Moldura externa (só na face de fora, onde abrem as venezianas),
         # encostada por fora da guarnição: 1 = branca, 2 = madeira, 0 = não.
-        moldura: 1, moldura_larg: 7.0
+        moldura: 1, moldura_larg: 7.0,
+        # Porta-balcão (1): a mesma janela indo até o piso — sem peitoril de
+        # caimento nem pingadeira (embaixo só a soleira lisa) e guarnição /
+        # moldura descendo retas até o chão, como na porta.
+        balcao: 0
       }.freeze
+
+      # Medidas padrão da porta-balcão (o resto é o padrão da janela).
+      PADRAO_BALCAO = { largura: 150.0, altura: 215.0, balcao: 1 }.freeze
 
       ACABAMENTOS_MOLDURA = { 1 => 'Branca', 2 => 'Madeira', 0 => 'Não' }.freeze
 
@@ -46,10 +53,12 @@ module MF
         2 => ['Madeira clara (Freijó)', [214, 168, 112]],
         3 => ['Madeira escura (Imbuia)', [95, 58, 36]],
         4 => ['Lâmina natural', nil],
-        5 => ['Alumínio branco', [236, 237, 235], :solido]
+        5 => ['Alumínio branco', [236, 237, 235], :solido],
+        # Textura própria (texturas/<arquivo>, lado em cm); rgb = cor média.
+        6 => ['Madeira marrom', [145, 122, 102], ['madeira_marrom.jpg', 30.0]]
       }.freeze
 
-      INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira].freeze
+      INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira balcao].freeze
 
       CONSTANTES = {
         folga: 0.5, folga_inf_venez: 0.5, folga_sup_venez: 0.5,
@@ -174,7 +183,7 @@ module MF
           case k
           when :venezianas then [k, numero.round == 1 ? 1 : 0]
           when :folhas_correr then [k, numero.round == 4 ? 4 : 2]
-          when :pingadeira then [k, numero.round.zero? ? 0 : 1]
+          when :pingadeira, :balcao then [k, numero.round.zero? ? 0 : 1]
           when :moldura then [k, ACABAMENTOS_MOLDURA.key?(numero.round) ? numero.round : PADRAO[:moldura]]
           when :madeira then [k, TONS_MADEIRA.key?(numero.round) ? numero.round : PADRAO[:madeira]]
           else [k, numero]
@@ -284,11 +293,14 @@ module MF
         # Os 3 cm contam a partir do que já salta da parede (guarnição /
         # moldura, 2 cm): senão sobraria só 1 cm aparente.
         acabamento_externo = [v[:guarnicao].zero? ? 0.0 : v[:guarnicao_esp], v[:moldura].zero? ? 0.0 : v[:moldura_esp]].max
-        proj = v[:pingadeira] == 1 ? acabamento_externo + v[:pingadeira_proj] : 0.0
+        balcao = v[:balcao] == 1
+        proj = v[:pingadeira] == 1 && !balcao ? acabamento_externo + v[:pingadeira_proj] : 0.0
         v[:pingadeira_saida] = proj
         frente = -p - proj
         a = y_caimento - frente
-        if a >= 1.0
+        if balcao
+          caixaria['Soleira'] = plano_liso.(caixa([0, l], [-p, 0], [0, e]))
+        elsif a >= 1.0
           z_rampa = ->(y) { e - queda * (y_caimento - y) / a }
           perfil = [[frente, 0]]
           # Sulco embaixo, perto da frente — a gota pinga ali em vez de
@@ -380,10 +392,10 @@ module MF
 
         resultado = {
           caixaria: caixaria, trilhos: trilhos, correr: correr, batentes: {}, venezianas: nil,
-          guarnicoes: v[:guarnicao].zero? ? {} : guarnicoes(l, h, p, v[:guarnicao_larg], v[:guarnicao_esp], base: true),
+          guarnicoes: v[:guarnicao].zero? ? {} : guarnicoes(l, h, p, v[:guarnicao_larg], v[:guarnicao_esp], base: !balcao),
           # Moldura só na face externa (onde abrem as venezianas).
           molduras: v[:moldura].zero? ? {} : molduras(l, h, v[:guarnicao].zero? ? 0.0 : v[:guarnicao_larg], v[:moldura_larg],
-                                                      [-p - v[:moldura_esp], -p], 'externa', base: true)
+                                                      [-p - v[:moldura_esp], -p], 'externa', base: !balcao)
         }
         if v[:venezianas] == 1
           # Batentes nas laterais, atrás das venezianas, onde elas encostam

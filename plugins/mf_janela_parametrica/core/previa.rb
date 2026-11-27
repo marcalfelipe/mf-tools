@@ -11,7 +11,7 @@ module MF
       VIDRO = [190, 220, 228].freeze
       METAL = [58, 52, 46].freeze
       INOX = [192, 195, 198].freeze
-      LAMINA = [150, 105, 70].freeze
+      LAMINA = [103, 56, 23].freeze # cor média da lâmina sem tingir
       PRETO = [34, 34, 36].freeze
 
       # Modelos de janela (o diálogo escolhe um; vira venezianas + folhas).
@@ -66,8 +66,10 @@ module MF
         { cat: cat, pts: pts, cor: cor, op: opacidade, parte: parte }
       end
 
-      def self.janela(params)
-        plano = Formulas.resolver(**params)
+      # `plano`/`meio`: a pantográfica reaproveita isto com o próprio plano e
+      # desenha as folhas de vidro no lugar das de correr.
+      def self.janela(params, plano: nil, meio: nil)
+        plano ||= Formulas.resolver(**params)
         v = plano[:valores]
         madeira = cor_acabamento(v[:madeira])
         formas = []
@@ -81,12 +83,16 @@ module MF
         end
         plano[:trilhos].each_value { |c| formas << forma('Caixa', contorno(c), escurecer(madeira)) }
 
-        # Folhas de correr: a de dentro primeiro (de fora ela fica atrás).
-        d = plano[:correr][:definicao]
-        plano[:correr][:instancias].sort_by { |_, s| -s[:origem][1] }.each do |_, s|
-          ox, _, oz = s[:origem]
-          formas << forma('Folhas de correr', contorno(d[:vidro], ox, oz), VIDRO, 0.75, 'correr')
-          d[:pecas].each_value { |c| formas << forma('Folhas de correr', contorno(c, ox, oz), madeira, 1.0, 'correr') }
+        if meio
+          meio.call(formas, madeira)
+        else
+          # Folhas de correr: a de dentro primeiro (de fora ela fica atrás).
+          d = plano[:correr][:definicao]
+          plano[:correr][:instancias].sort_by { |_, s| -s[:origem][1] }.each do |_, s|
+            ox, _, oz = s[:origem]
+            formas << forma('Folhas de correr', contorno(d[:vidro], ox, oz), VIDRO, 0.75, 'correr')
+            d[:pecas].each_value { |c| formas << forma('Folhas de correr', contorno(c, ox, oz), madeira, 1.0, 'correr') }
+          end
         end
 
         if (venez = plano[:venezianas])
@@ -128,7 +134,82 @@ module MF
           end
         end
         { produto: 'janela', formas: formas, largura: v[:largura], altura: v[:altura],
-          ordem: ['Moldura', 'Guarnição', 'Caixa', 'Folhas de correr', 'Venezianas'] }
+          ordem: ['Moldura', 'Guarnição', 'Caixa', meio ? 'Folhas de vidro' : 'Folhas de correr', 'Venezianas'] }
+      end
+
+      # Pantográfica: o desenho da janela (caixa, guarnição, moldura,
+      # venezianas) com as folhas de vidro em sanfona atrás das venezianas.
+      def self.pantografica(params)
+        plano = Pantografica::Formulas.resolver(**params)
+        v = plano[:valores]
+        ev = Pantografica::Formulas::C[:esp]
+        wv = v[:vidro_largura]
+        meio = lambda do |formas, madeira|
+          spec = plano[:folha_vidro]
+          plano[:vidros].each do |lado|
+            parte = lado[:nome].include?('esquerdo') ? 'vidro_esquerdo' : 'vidro_direito'
+            gira_ext = Verificacao.girar(lado[:externa][:eixo], lado[:externa][:angulo])
+            gira_int_rel = Verificacao.girar(lado[:interna][:eixo], lado[:interna][:angulo])
+            { lado[:externa] => gira_ext, lado[:interna] => ->(q) { gira_ext.(gira_int_rel.(q)) } }.each do |f, gira|
+              ox, oy, oz = f[:origem]
+              silhueta = lambda do |pts|
+                projetados = pts.flat_map { |x, z| [0.0, ev].map { |y| [gira.([x + ox, oy + y])[0], z + oz] } }
+                envoltoria_convexa(projetados).map { |x, z| [x.round(3), z.round(3)] }
+              end
+              spec[:vidros].each_value { |c| formas << forma('Folhas de vidro', silhueta.(retangulo(c[:x], c[:z])), VIDRO, 0.75, parte) }
+              spec[:pecas].each_value { |c| formas << forma('Folhas de vidro', silhueta.(retangulo(c[:x], c[:z])), madeira, 1.0, parte) }
+            end
+          end
+        end
+        janela(params, plano: plano, meio: meio).merge(produto: 'pantografica')
+      end
+
+      # Janela de banheiro (maxim-ar): o desenho da janela com a folha de
+      # vidro no lugar das de correr; aberta, a silhueta de frente encolhe
+      # na altura (a parte de baixo vem para fora).
+      def self.banheiro(params)
+        plano = Banheiro::Formulas.resolver(**params)
+        f = plano[:folha]
+        vidro_rgb = plano[:valores][:vidro] == 1 ? [214, 224, 226] : VIDRO
+        meio = lambda do |formas, madeira|
+          silhueta = lambda do |c|
+            cantos = c[:x].product(c[:y], c[:z]).map { |p| Banheiro::Formulas.transformar(f, p) }
+            envoltoria_convexa(cantos.map { |x, _, z| [x, z] }).map { |x, z| [x.round(3), z.round(3)] }
+          end
+          formas << forma('Folha', silhueta.(f[:definicao][:vidro]), vidro_rgb, 0.8, 'folha')
+          f[:definicao][:pecas].each_value { |c| formas << forma('Folha', silhueta.(c), madeira, 1.0, 'folha') }
+        end
+        dados = janela(params, plano: plano, meio: meio)
+        dados.merge(produto: 'banheiro', ordem: %w[Moldura Guarnição Caixa Folha])
+      end
+
+      # Alumínio 3 folhas, vista de fora: de dentro para fora (a fixa atrás,
+      # a veneziana na frente).
+      def self.aluminio3(params)
+        plano = Aluminio3::Formulas.resolver(**params)
+        v = plano[:valores]
+        cor = Aluminio3::Formulas::CORES[v[:cor]][2]
+        metal = [140, 140, 148]
+        formas = []
+        plano[:marco].each_value { |c| formas << forma('Marco', contorno(c), cor) }
+        # Ordem do plano: fixa (trilho de dentro), vidro móvel, veneziana
+        # (trilho de fora) — a última desenhada fica na frente.
+        plano[:folhas].each do |f|
+          ox, _, oz = f[:origem]
+          parte = f[:tipo] == :fixa ? 'fixa' : 'movel'
+          cat = { fixa: 'Vidro fixo', vidro: 'Vidro móvel', veneziana: 'Veneziana móvel' }[f[:tipo]]
+          f[:pecas].each_value do |c, papel|
+            rgb, op =
+              case papel
+              when :vidro then [VIDRO, 0.6]
+              when :ferragem then [metal, 1.0]
+              else [c[:tipo] == :prisma_yz ? escurecer(cor, 0.85) : cor, 1.0]
+              end
+            formas << forma(cat, contorno(c, ox, oz), rgb, op, parte)
+          end
+        end
+        { produto: 'aluminio3', formas: formas, largura: v[:largura], altura: v[:altura],
+          ordem: ['Marco', 'Vidro fixo', 'Vidro móvel', 'Veneziana móvel'] }
       end
 
       def self.porta(params)
@@ -155,6 +236,29 @@ module MF
         end
         { produto: 'porta', formas: formas, largura: v[:largura], altura: v[:altura],
           ordem: ['Moldura', 'Guarnição', 'Marco', 'Folha'] }
+      end
+
+      # Portinhola (veneziana de alumínio): vista de fora, tudo fechado.
+      def self.portinhola(params)
+        plano = Portinhola::Formulas.resolver(**params)
+        v = plano[:valores]
+        aluminio = Portinhola::Formulas::CORES[v[:cor]][2]
+        ferragem = Portinhola::Formulas::FERRAGEM[1]
+        formas = []
+        plano[:pecas].each do |nome, c, papel|
+          ret =
+            case c[:tipo]
+            when :prisma_yz then retangulo(c[:x], c[:pontos].map(&:last).minmax)
+            when :cilindro then retangulo([c[:centro][0] - c[:raio], c[:centro][0] + c[:raio]], c[:z])
+            else retangulo(c[:x], c[:z])
+            end
+          cat = papel == :ferragem ? 'Ferragem' : nome.split.first
+          cat = 'Folha' if %w[Quadro Palheta].include?(cat)
+          cor = papel == :ferragem ? ferragem : (nome.start_with?('Palheta') ? escurecer(aluminio, 0.9) : aluminio)
+          formas << forma(cat, ret, cor, 1.0, papel == :ferragem ? 'ferragem' : 'fundo')
+        end
+        { produto: 'portinhola', formas: formas, largura: v[:osso_largura], altura: v[:osso_altura],
+          ordem: %w[Marco Folha Ferragem] }
       end
     end
   end

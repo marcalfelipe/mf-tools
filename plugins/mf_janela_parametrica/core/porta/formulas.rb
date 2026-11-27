@@ -33,10 +33,17 @@ module MF
           guarnicao_larg: 7.0, dobradica: 1, sentido: 1, modelo: 2, madeira: 1, abertura: 0.0,
           puxador: 1,
           # Moldura (borda branca) só na face oposta à que a porta abre.
-          moldura: 1, moldura_larg: 7.0
+          moldura: 1, moldura_larg: 7.0,
+          # Porta interna (1): mesma porta, pré-ajustada simples — lisa, sem
+          # moldura, guarnição 5, folha 70 × 210. Muda só o padrão e o nome.
+          interna: 0
         }.freeze
 
-        INTEIRAS = %i[dobradica sentido modelo madeira puxador moldura].freeze
+        PADRAO_INTERNA = {
+          largura: 76.6, altura: 214.3, modelo: 1, puxador: 1, moldura: 0, moldura_larg: 7.0, guarnicao_larg: 5.0, interna: 1
+        }.freeze
+
+        INTEIRAS = %i[dobradica sentido modelo madeira puxador moldura interna].freeze
 
         CONSTANTES = {
           folga: 0.3, folga_piso: 1.0, esp_folha: 3.5,
@@ -121,6 +128,7 @@ module MF
           p[:sentido] = p[:sentido] == 2 ? 2 : 1
           p[:modelo] = p[:modelo].clamp(1, MODELOS.size)
           p[:puxador] = p[:puxador] == 2 ? 2 : 1
+          p[:interna] = p[:interna] == 1 ? 1 : 0
           p[:madeira] = p[:madeira].clamp(1, JanelaParametrica::Formulas::TONS_MADEIRA.size)
           p
         end

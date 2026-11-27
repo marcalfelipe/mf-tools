@@ -51,7 +51,7 @@ module MF
         n = face.normal
         pontos = face.outer_loop.vertices.map(&:position)
         p0 = pontos.first
-        requadros = face.edges.flat_map(&:faces).uniq.reject { |f| f == face || !f.normal.perpendicular?(n) }
+        requadros = requadros_do_vao(face, n, p0)
         dist = ->(normal) { requadros.flat_map { |f| f.vertices.map { |v| (v.position - p0).dot(normal) } } }
         bruto = dist.(n)
         # Parede do lado +n (requadros "na frente" da normal) → para fora é −n.
@@ -101,6 +101,26 @@ module MF
       ESPESSURA_MIN = 4.0  # cm — abaixo disso não é parede
       ESPESSURA_MAX = 80.0
 
+      # Requadros: faces ligadas às arestas da face, perpendiculares a ela,
+      # TODAS de um lado só do plano da face e com no máximo ESPESSURA_MAX.
+      # Sem esse filtro, numa porta o piso (que encosta na aresta de baixo e
+      # passa dos dois lados da face) virava "requadro" e a parede media o
+      # piso inteiro (ex.: 807 cm). Fica o lado com mais requadros.
+      def self.requadros_do_vao(face, n, p0)
+        tol = 0.1.cm
+        candidatos = face.edges.flat_map(&:faces).uniq.reject { |f| f == face || !f.normal.perpendicular?(n) }
+        por_lado = Hash.new { |h, k| h[k] = [] }
+        candidatos.each do |f|
+          d = f.vertices.map { |v| (v.position - p0).dot(n) }
+          lo, hi = d.minmax
+          next if lo < -tol && hi > tol                       # atravessa a face: piso/parede, não requadro
+          next if [hi - lo, 0].max > ESPESSURA_MAX.cm
+          next if (hi - lo) < tol
+          por_lado[hi > tol ? :frente : :tras] << f
+        end
+        por_lado.max_by { |_, fs| fs.size }&.last || []
+      end
+
       # Mede a parede por raios (Model#raytest): para cada aresta do vão,
       # um ponto 3 cm fora dela, no plano da face; um raio começa 1 cm antes
       # do plano e atravessa a parede. Vale se o primeiro toque for no próprio
@@ -109,6 +129,15 @@ module MF
       # polegadas] pela direção mais votada, ou nil.
       def self.espessura_por_raio(face, n)
         model = face.model
+        # raytest trabalha no mundo; a face pode estar num grupo aberto.
+        tr = model.active_entities == face.parent.entities ? model.edit_transform : Geom::Transformation.new
+        inv = tr.inverse
+        mundo = ->(p) { p.transform(tr) }
+        local = ->(p) { p.transform(inv) }
+        raytest = lambda do |ini, d|
+          t = model.raytest([mundo.(ini), d.transform(tr)], true)
+          t && [local.(t[0]), t[1]]
+        end
         pontos = face.outer_loop.vertices.map(&:position)
         cx = pontos.sum(&:x) / pontos.size
         cy = pontos.sum(&:y) / pontos.size
@@ -125,10 +154,10 @@ module MF
           p = meio.offset(fora, 3.cm)
           [n, n.reverse].each do |d|
             ini = p.offset(d.reverse, 1.cm)
-            t1 = model.raytest([ini, d], true)
+            t1 = raytest.(ini, d)
             next unless t1 && ini.distance(t1[0]) < 1.5.cm
 
-            t2 = model.raytest([t1[0].offset(d, 0.05.cm), d], true)
+            t2 = raytest.(t1[0].offset(d, 0.05.cm), d)
             next unless t2
 
             esp = t1[0].distance(t2[0])

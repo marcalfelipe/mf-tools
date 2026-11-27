@@ -123,11 +123,17 @@ module MF
           # A medida que vale é a da CAIXA (o vão): guarnição e moldura são o
           # "a mais" por fora. Escala 0,5 numa caixa de 150 → caixa de 75.
           # Arredondado: senão 236,50000000000003 no painel.
-          novos = {
-            largura: (params[:largura] * escalas[0]).round(4),
-            profundidade: (params[:profundidade] * escalas[1]).round(4),
-            altura: (params[:altura] * escalas[2]).round(4)
-          }
+          novos =
+            if produto.respond_to?(:medidas_escaladas)
+              # Produto cuja caixa não é largura × altura (portinhola: osso = vão + marcos).
+              produto.medidas_escaladas(params, escalas)
+            else
+              {
+                largura: (params[:largura] * escalas[0]).round(4),
+                profundidade: (params[:profundidade] * escalas[1]).round(4),
+                altura: (params[:altura] * escalas[2]).round(4)
+              }
+            end
           ancora = ancora_da_escala(inst, origem, eixos, escalas)
         else
           novos = produto.painel_alterados(inst, params)

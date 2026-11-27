@@ -41,6 +41,12 @@
   }
   .segmentos button + button { border-left: 1px solid var(--borda); }
   .segmentos button.ativo { background: var(--azul); color: #fff; font-weight: 600; }
+  /* Tipos de porta-balcão: segunda linha, só com a aba Porta-balcão ativa. */
+  .subtipos { display: none; padding: 8px 16px; border-bottom: 1px solid var(--borda); gap: 10px; align-items: center; }
+  .subtipos.visivel { display: flex; }
+  .subtipos span { font-size: 12px; color: var(--texto-suave); }
+  .subtipos .segmentos { display: none; }
+  .subtipos .segmentos.visivel { display: flex; }
   main { flex: 1; display: flex; min-height: 0; }
   form {
     width: 300px;
@@ -139,10 +145,28 @@
 <header>
   <h1>Esquadrias MF</h1>
   <div class="segmentos" id="produtos">
-    <button type="button" data-produto="janela" class="ativo">Janela</button>
-    <button type="button" data-produto="porta">Porta</button>
+    <button type="button" data-produto="janelas" class="ativo">Janela</button>
+    <button type="button" data-produto="balcoes">Porta-balcão</button>
+    <button type="button" data-produto="portas">Porta</button>
+    <button type="button" data-produto="portinhola">Veneziana</button>
   </div>
 </header>
+<div class="subtipos" id="subtipos">
+  <span>Tipo:</span>
+  <div class="segmentos" id="janelas">
+    <button type="button" data-produto="janela" class="ativo">Comum (correr)</button>
+    <button type="button" data-produto="banheiro">Banheiro (maxim-ar)</button>
+  </div>
+  <div class="segmentos" id="portas">
+    <button type="button" data-produto="porta" class="ativo">Externa</button>
+    <button type="button" data-produto="porta_interna">Interna</button>
+  </div>
+  <div class="segmentos" id="balcoes">
+    <button type="button" data-produto="balcao" class="ativo">Madeira de correr</button>
+    <button type="button" data-produto="pantografica">Pantográfica</button>
+    <button type="button" data-produto="aluminio3">Alumínio 3 folhas</button>
+  </div>
+</div>
 <main>
   <form id="formulario" autocomplete="off"></form>
   <section class="previa">
@@ -185,7 +209,32 @@
   let produto = 'janela';
   let vista = 'montada';
   let ultimo = null;
-  const valores = { janela: {}, porta: {} };
+  const valores = { janela: {}, banheiro: {}, balcao: {}, pantografica: {}, aluminio3: {}, porta: {}, porta_interna: {}, portinhola: {} };
+  const PRODUTOS = ['janela', 'banheiro', 'balcao', 'pantografica', 'aluminio3', 'porta', 'porta_interna', 'portinhola'];
+  const JANELAS = ['janela', 'banheiro'];
+  const PORTAS = ['porta', 'porta_interna'];
+  const ehPorta = () => PORTAS.includes(produto);
+  let ultimaPorta = 'porta';
+  const BALCOES = ['balcao', 'pantografica', 'aluminio3'];
+  let ultimoJanela = 'janela';
+  let ultimoBalcao = 'balcao';
+
+  // Aba principal (Janela e Porta-balcão agrupam tipos) + linha de tipos.
+  function marcarProduto() {
+    const grupo = BALCOES.includes(produto) ? 'balcoes' : JANELAS.includes(produto) ? 'janelas' : PORTAS.includes(produto) ? 'portas' : produto;
+    if (PORTAS.includes(produto)) ultimaPorta = produto;
+    trocarSegmento('portas', 'produto', produto);
+    document.getElementById('portas').classList.toggle('visivel', grupo === 'portas');
+    if (BALCOES.includes(produto)) ultimoBalcao = produto;
+    if (JANELAS.includes(produto)) ultimoJanela = produto;
+    trocarSegmento('produtos', 'produto', grupo);
+    trocarSegmento('janelas', 'produto', produto);
+    trocarSegmento('balcoes', 'produto', produto);
+    document.getElementById('janelas').classList.toggle('visivel', grupo === 'janelas');
+    document.getElementById('balcoes').classList.toggle('visivel', grupo === 'balcoes');
+    document.getElementById('subtipos').classList.toggle('visivel', ['janelas', 'balcoes', 'portas'].includes(grupo));
+  }
+  const COM_MODELO = ['janela', 'balcao'];
   let espera = null;
 
   // Vão pré-selecionado (face fechando o vão): medidas + opções de encaixe.
@@ -193,10 +242,12 @@
 
   function iniciar(cfg) {
     config = cfg;
-    for (const p of ['janela', 'porta']) {
+    for (const p of PRODUTOS) {
       for (const c of cfg[p].campos) valores[p][c.chave] = c.padrao;
     }
     valores.janela.modelo_janela = 1;
+    valores.balcao.modelo_janela = 1;
+    marcarProduto();
     definirVao(cfg.vao, false);
     if (cfg.edicao) return editarEsquadria(cfg.edicao);
     montarFormulario();
@@ -211,7 +262,7 @@
   function editarEsquadria(d) {
     if (!d) return;
     produto = d.produto;
-    trocarSegmento('produtos', 'produto', produto);
+    marcarProduto();
     for (const [k, v] of Object.entries(d.params)) valores[produto][k] = v;
     vao = null; erroVao = null;
     editando = { produto: d.produto, nome: d.nome };
@@ -239,9 +290,11 @@
   function definirVao(v, redesenhar = true) {
     vao = v && !v.erro ? v : null;
     if (vao) {
-      for (const p of ['janela', 'porta']) {
-        valores[p].largura = vao.largura;
-        valores[p].altura = vao.altura;
+      for (const p of PRODUTOS) {
+        // Portinhola: o formulário pede o VÃO; a face selecionada é o osso (vão + marcos).
+        const desconto = p === 'portinhola' && config ? 2 * config[p].marco : 0;
+        valores[p].largura = vao.largura - desconto;
+        valores[p].altura = vao.altura - desconto;
         if (vao.profundidade) valores[p].profundidade = vao.profundidade;
       }
     }
@@ -289,8 +342,8 @@
   function montarFormulario() {
     const cfg = config[produto];
     let html = blocoVao();
-    if (produto === 'janela') {
-      html += campoHtml({ chave: 'modelo_janela', rotulo: 'Modelo da janela', opcoes: cfg.modelos });
+    if (COM_MODELO.includes(produto)) {
+      html += campoHtml({ chave: 'modelo_janela', rotulo: produto === 'balcao' ? 'Modelo da porta-balcão' : 'Modelo da janela', opcoes: cfg.modelos });
     }
     html += cfg.campos.map(campoHtml).join('');
     const form = document.getElementById('formulario');
@@ -363,7 +416,7 @@
   // fundo (ou na folha) troca o modelo. Tudo passa pelos mesmos campos do
   // formulário, então o que se clica aparece no formulário também.
   function campo(chave) {
-    if (chave === 'modelo_janela') return { opcoes: config.janela.modelos };
+    if (chave === 'modelo_janela') return { opcoes: config[produto].modelos };
     return config[produto].campos.find(c => c.chave === chave);
   }
 
@@ -383,8 +436,17 @@
 
   const ACOES = {
     porta: { fundo: 'modelo', folha: 'modelo', puxador: 'puxador', moldura: 'moldura' },
+    porta_interna: { fundo: 'abertura', folha: 'abertura', puxador: 'abertura' },
     janela: { fundo: 'modelo_janela', moldura: 'moldura', pingadeira: 'pingadeira',
-              veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' }
+              veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' },
+    balcao: { fundo: 'modelo_janela', moldura: 'moldura',
+              veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' },
+    portinhola: { fundo: 'cor', ferragem: 'dobradica' },
+    pantografica: { fundo: 'venezianas', moldura: 'moldura',
+                    veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita',
+                    vidro_esquerdo: 'abertura_vidro_esquerda', vidro_direito: 'abertura_vidro_direita' },
+    aluminio3: { fundo: 'cor', fixa: 'fixa', movel: 'abertura' },
+    banheiro: { fundo: 'vidro', folha: 'abertura', moldura: 'moldura', pingadeira: 'pingadeira' }
   };
 
   // Aberturas (0 = fechada, 100 = aberta): cada clique vai para o próximo
@@ -392,10 +454,14 @@
   const PASSOS_ABERTURA = {
     abertura_esquerda: [0, 15, 30, 60, 80, 100],
     abertura_direita: [0, 15, 30, 60, 80, 100],
-    abertura_correr: [0, 50, 100]
+    abertura_correr: [0, 50, 100],
+    abertura_vidro_esquerda: [0, 15, 30, 60, 80, 100],
+    abertura_vidro_direita: [0, 15, 30, 60, 80, 100],
+    abertura: [0, 50, 100]
   };
   const NOMES_ABERTURA = {
-    abertura_esquerda: 'Veneziana esquerda', abertura_direita: 'Veneziana direita', abertura_correr: 'Folha de correr'
+    abertura_esquerda: 'Veneziana esquerda', abertura_direita: 'Veneziana direita', abertura_correr: 'Folha de correr',
+    abertura_vidro_esquerda: 'Vidro esquerdo', abertura_vidro_direita: 'Vidro direito', abertura: 'Folhas móveis'
   };
 
   function ciclarAbertura(chave) {
@@ -404,7 +470,7 @@
     const novo = passos.find(p => p > atual + 1e-6);
     valores[produto][chave] = novo === undefined ? passos[0] : novo;
     const v = valores[produto][chave];
-    mostrarStatus(`${NOMES_ABERTURA[chave]}: ${v}% ${v === 0 ? '(fechada)' : v === 100 ? '(aberta)' : ''}`);
+    mostrarStatus(`${produto === 'banheiro' ? 'Maxim-ar' : produto === 'porta_interna' ? 'Porta' : NOMES_ABERTURA[chave]}: ${v}% ${v === 0 ? '(fechada)' : v === 100 ? '(aberta)' : ''}`);
     montarFormulario();
     pedirPrevia();
   }
@@ -424,8 +490,8 @@
   document.getElementById('folhas').addEventListener('click', ev => {
     const n = Number(ev.target.dataset.folhas);
     if (!n) return;
-    const comVeneziana = [1, 2].includes(Number(valores.janela.modelo_janela));
-    valores.janela.modelo_janela = comVeneziana ? (n === 2 ? 1 : 2) : (n === 2 ? 3 : 4);
+    const comVeneziana = [1, 2].includes(Number(valores[produto].modelo_janela));
+    valores[produto].modelo_janela = comVeneziana ? (n === 2 ? 1 : 2) : (n === 2 ? 3 : 4);
     mostrarStatus(`${n} folhas de correr.`);
     montarFormulario();
     pedirPrevia();
@@ -437,25 +503,35 @@
     const botao = ev.target.closest('.seta');
     if (!botao) return;
     const dobradica = botao.dataset.lado === 'esquerda' ? 2 : 1;
-    if (Number(valores.porta.dobradica) === dobradica) return;
-    valores.porta.dobradica = dobradica;
+    if (Number(valores[produto].dobradica) === dobradica) return;
+    valores[produto].dobradica = dobradica;
     mostrarStatus(`Puxador à ${botao.dataset.lado}.`);
     montarFormulario();
     pedirPrevia();
   });
 
   function atualizarControlesPrevia() {
-    const janela = produto === 'janela' && vista === 'montada';
+    const janela = COM_MODELO.includes(produto) && vista === 'montada';
     document.getElementById('folhas').classList.toggle('visivel', janela);
-    const nf = [2, 4].includes(Number(valores.janela.modelo_janela)) ? 4 : 2;
+    const nf = janela && [2, 4].includes(Number(valores[produto].modelo_janela)) ? 4 : 2;
     document.querySelectorAll('#folhas button').forEach(b => b.classList.toggle('ativo', Number(b.dataset.folhas) === nf));
-    const porta = produto === 'porta' && vista === 'montada';
+    const porta = ehPorta() && vista === 'montada';
     document.getElementById('setas').classList.toggle('visivel', porta);
-    const ladoPuxador = Number(valores.porta.dobradica) === 2 ? 'esquerda' : 'direita';
+    const ladoPuxador = Number((valores[produto] || valores.porta).dobradica) === 2 ? 'esquerda' : 'direita';
     document.querySelectorAll('.seta').forEach(b => b.classList.toggle('ativa', b.dataset.lado === ladoPuxador));
     document.getElementById('dica-previa').textContent = vista !== 'montada' ? '' :
-      (produto === 'porta'
+      (produto === 'porta_interna'
+        ? 'Clique na porta para abrir (0 · 50 · 100%) · setas: lado do puxador'
+        : ehPorta()
         ? 'Clique na folha para trocar o modelo · no puxador para o tipo · na moldura para o acabamento'
+        : produto === 'portinhola'
+        ? 'Vista de fora · clique na veneziana para trocar a cor · nas dobradiças para trocar o lado'
+        : produto === 'aluminio3'
+        ? 'Vista de fora · clique nas folhas móveis para abrir (0 · 50 · 100%) · na fixa troca o lado · no marco troca a cor'
+        : produto === 'banheiro'
+        ? 'Vista de fora · clique na folha para abrir o maxim-ar (0 · 50 · 100%) · no fundo troca o vidro · na moldura o acabamento'
+        : produto === 'pantografica'
+        ? 'Clique numa veneziana para abrir · no fundo liga/desliga as venezianas · abra os vidros pelo formulário (ou desligue as venezianas e clique neles)'
         : 'Clique numa veneziana para abrir (0 · 15 · 30 · 60 · 80 · 100%) · nas folhas de correr · no fundo troca o modelo');
   }
 
@@ -499,7 +575,7 @@
     const margem = Math.max(caixa.x1 - caixa.x0, caixa.z1 - caixa.z0) * 0.06;
     // Espaço embaixo para as setas do puxador (porta montada) e em cima
     // para a dica, sem cobrir o desenho.
-    const extraBaixo = vista === 'montada' ? (caixa.z1 - caixa.z0) * (produto === 'porta' ? 0.16 : 0.18) : 0;
+    const extraBaixo = vista === 'montada' ? (caixa.z1 - caixa.z0) * (ehPorta() ? 0.16 : 0.18) : 0;
     const extraCima = vista === 'montada' ? (caixa.z1 - caixa.z0) * 0.06 : 0;
     svg.setAttribute('viewBox',
       `${caixa.x0 - margem} ${-caixa.z1 - margem - extraCima} ${caixa.x1 - caixa.x0 + 2 * margem} ${caixa.z1 - caixa.z0 + 2 * margem + extraBaixo + extraCima}`);
@@ -511,15 +587,22 @@
     document.querySelectorAll(`#${grupoId} button`).forEach(b => b.classList.toggle('ativo', b.dataset[attr] === valor));
   }
 
-  document.getElementById('produtos').addEventListener('click', ev => {
-    const p = ev.target.dataset.produto;
+  function aoEscolherProduto(ev) {
+    let p = ev.target.dataset.produto;
+    if (p === 'balcoes') p = ultimoBalcao;
+    if (p === 'janelas') p = ultimoJanela;
+    if (p === 'portas') p = ultimaPorta;
     if (!p || p === produto) return;
     produto = p;
-    trocarSegmento('produtos', 'produto', p);
+    marcarProduto();
     atualizarBotao();
     montarFormulario();
     pedirPrevia();
-  });
+  }
+  document.getElementById('produtos').addEventListener('click', aoEscolherProduto);
+  document.getElementById('balcoes').addEventListener('click', aoEscolherProduto);
+  document.getElementById('janelas').addEventListener('click', aoEscolherProduto);
+  document.getElementById('portas').addEventListener('click', aoEscolherProduto);
 
   document.getElementById('vistas').addEventListener('click', ev => {
     const v = ev.target.dataset.vista;

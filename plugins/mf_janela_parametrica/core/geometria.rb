@@ -157,7 +157,7 @@ module MF
       # Termina em " cm": se o nome terminasse em dígito, numa colisão o
       # SketchUp trataria os dígitos finais como contador ("…x#1").
       def self.nome_definicao(params)
-        "Janela MF #{tipo_acabamento(params[:madeira])} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
+        "#{params[:balcao] == 1 ? 'Porta-balcão' : 'Janela'} MF #{tipo_acabamento(params[:madeira])} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
       end
 
       # "madeira" ou "alumínio" — para o nome da definição.
@@ -462,6 +462,7 @@ module MF
       # Lâmina de madeira da biblioteca que vem com o SketchUp (veio
       # horizontal na imagem = eixo U). Sem a biblioteca, cai pra cor lisa.
       MADEIRA_SKM = File.join('Wood', 'Wood_Veneer_15_1K.skm')
+      PASTA_TEXTURAS = File.expand_path('../texturas', __dir__)
 
       # Um material por tom ("MF Madeira Teca"…), todos com a mesma lâmina
       # base; o tom é um tingimento (COLORIZE_TINT), que mantém o veio.
@@ -472,6 +473,17 @@ module MF
         return existente if existente
         # Alumínio pintado: cor lisa, sem textura (sem veio).
         return material(model, nome, rgb) if tipo == :solido
+
+        if tipo.is_a?(Array)
+          arquivo, lado = tipo
+          imagem = File.join(PASTA_TEXTURAS, arquivo)
+          return material(model, nome, rgb) unless File.exist?(imagem)
+
+          mat = model.materials.add(nome)
+          mat.texture = imagem
+          mat.texture.size = lado.cm
+          return mat
+        end
 
         base = lamina_base(model)
         return material(model, nome, rgb || [168, 106, 50]) unless base

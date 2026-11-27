@@ -12,6 +12,15 @@ module MF
     Sketchup.require(File.join(__dir__, 'core', 'porta', 'formulas'))
     Sketchup.require(File.join(__dir__, 'core', 'porta', 'verificacao'))
     Sketchup.require(File.join(__dir__, 'core', 'porta', 'geometria'))
+    Sketchup.require(File.join(__dir__, 'core', 'portinhola', 'formulas'))
+    Sketchup.require(File.join(__dir__, 'core', 'portinhola', 'geometria'))
+    Sketchup.require(File.join(__dir__, 'core', 'produto_simples'))
+    Sketchup.require(File.join(__dir__, 'core', 'aluminio3', 'formulas'))
+    Sketchup.require(File.join(__dir__, 'core', 'aluminio3', 'geometria'))
+    Sketchup.require(File.join(__dir__, 'core', 'pantografica', 'formulas'))
+    Sketchup.require(File.join(__dir__, 'core', 'pantografica', 'geometria'))
+    Sketchup.require(File.join(__dir__, 'core', 'banheiro', 'formulas'))
+    Sketchup.require(File.join(__dir__, 'core', 'banheiro', 'geometria'))
     Sketchup.require(File.join(__dir__, 'core', 'previa'))
     Sketchup.require(File.join(__dir__, 'core', 'vao'))
     Sketchup.require(File.join(__dir__, 'ui', 'esquadrias_dialog'))
@@ -19,6 +28,10 @@ module MF
     # O Ajuste (Escala / Opções do componente / desfazer seguro) atende a
     # janela e a porta.
     Ajuste.registrar(Porta::Geometria)
+    Ajuste.registrar(Portinhola::Geometria)
+    Ajuste.registrar(Aluminio3::Geometria)
+    Ajuste.registrar(Pantografica::Geometria)
+    Ajuste.registrar(Banheiro::Geometria)
     Ajuste.instalar
 
     # Insere a esquadria no contexto em edição, no ponto para onde a câmera
@@ -66,6 +79,15 @@ module MF
       MF::Paleta.toolbar.restore
 
       file_loaded(__FILE__)
+    end
+
+    # Trava própria: a portinhola entrou depois — assim o "Recarregar Código
+    # (dev)" cria o item numa sessão em que o menu do Esquadrias já existia.
+    unless file_loaded?('mf_janela_parametrica/portinhola_menu')
+      portinhola = ::UI::Command.new("Portinhola de Alumínio (caixa d'água)") { JanelaParametrica.inserir_com_aviso(Portinhola::Geometria, 'Portinhola de Alumínio') }
+      portinhola.status_bar_text = 'Portinhola 60x60 de alumínio (veneziana fixa, 2 dobradiças, fecho). Medidas, cor e lado pelas Opções do componente.'
+      MF::Paleta.menu.add_item(portinhola)
+      file_loaded('mf_janela_parametrica/portinhola_menu')
     end
   end
 end

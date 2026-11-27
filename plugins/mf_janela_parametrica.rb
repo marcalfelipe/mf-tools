@@ -14,13 +14,14 @@ module MF
         File.join(__dir__, 'mf_janela_parametrica', 'core')
       )
       extensao.creator     = 'MF Tools'
-      extensao.version     = '1.0.0'
+      extensao.version     = '1.1.0'
       extensao.copyright   = '2026 MF Tools — GPL-3.0'
       extensao.description =
-        'Janelas (veneziana + correr, 2 ou 4 folhas) e portas de entrada ' \
-        'paramétricas de madeira, com guarnição, moldura e pingadeira. ' \
-        'Diálogo com prévia clicável, encaixe automático no vão e edição ' \
-        'pelas Opções do componente ou pela Escala.'
+        'Janelas (comum de correr e de banheiro maxim-ar), portas externas e ' \
+        'internas, portas-balcão (madeira de correr, pantográfica, alumínio 3 ' \
+        'folhas) e portinhola de alumínio, paramétricas. Diálogo com prévia ' \
+        'clicável, encaixe automático no vão e edição pelas Opções do ' \
+        'componente ou pela Escala.'
 
       Sketchup.register_extension(extensao, true)
       file_loaded(__FILE__)
