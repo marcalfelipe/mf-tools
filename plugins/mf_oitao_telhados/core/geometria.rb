@@ -165,6 +165,7 @@ module MF
           return nil
         end
 
+        limpar_arestas_coplanares(grupo.entities)
         model.commit_operation
         grupo
       rescue StandardError => e
@@ -240,6 +241,7 @@ module MF
           return nil
         end
 
+        limpar_arestas_coplanares(grupo.entities)
         model.commit_operation
         grupo
       rescue StandardError => e
@@ -354,6 +356,29 @@ module MF
         end
         grupos << atual if atual.any?
         grupos
+      end
+
+      # A parede é montada trecho a trecho do contorno (4 faces por trecho):
+      # trechos vizinhos no MESMO plano (parede reta desenhada em mais de um
+      # segmento, topo do mesmo lado do caimento) deixavam uma aresta entre
+      # duas faces coplanares — linhas que não precisavam existir. Apagar a
+      # aresta faz o SketchUp juntar as duas faces numa só. Só quando as
+      # duas faces apontam para o MESMO lado (normal igual): faces costas
+      # com costas (ex.: as duas águas encostadas na cumeeira) ficam.
+      def self.limpar_arestas_coplanares(entities)
+        sobra = entities.grep(Sketchup::Edge).select do |aresta|
+          faces = aresta.faces
+          next false unless faces.length == 2
+
+          f1, f2 = faces
+          next false unless f1.normal.dot(f2.normal) > 0.99999
+          next false unless f1.material == f2.material && f1.back_material == f2.back_material
+
+          plano = f1.plane
+          f2.vertices.all? { |v| v.position.on_plane?(plano) }
+        end
+        entities.erase_entities(sobra) unless sobra.empty?
+        sobra.length
       end
 
       # altura(ponto) = altura_do_pico - inclinação × distância até a
