@@ -286,11 +286,27 @@
     }
     valores.janela.modelo_janela = 1;
     valores.balcao.modelo_janela = 1;
+    restaurarUltimos(cfg);
     marcarProduto();
     definirVao(cfg.vao, false);
     if (cfg.edicao) return editarEsquadria(cfg.edicao);
     montarFormulario();
     pedirPrevia();
+  }
+
+  // Última configuração usada em cada aba (guardada pelo Ruby ao inserir):
+  // só campos que a aba tem e, nas listas, só opções que ainda existem.
+  function restaurarUltimos(cfg) {
+    for (const [p, guardado] of Object.entries(cfg.ultimos || {})) {
+      if (!valores[p]) continue;
+      for (const [k, v] of Object.entries(guardado)) {
+        const c = k === 'modelo_janela' ? { opcoes: cfg[p].modelos } : cfg[p].campos.find(x => x.chave === k);
+        if (!c) continue;
+        if (c.opcoes && !c.opcoes.some(o => o[0] === Number(v))) continue;
+        valores[p][k] = v;
+      }
+    }
+    if (cfg.ultima_aba && PRODUTOS.includes(cfg.ultima_aba)) produto = cfg.ultima_aba;
   }
 
   // --- Editar uma esquadria já inserida ----------------------------------

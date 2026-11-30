@@ -236,6 +236,30 @@ module MF
         dialog.execute_script("mostrarErro(#{"Erro inesperado: #{e.message}".to_json});")
       end
 
+      # --- Última configuração de cada aba (persiste entre sessões) -------
+      # Guardada nas preferências do SketchUp a cada inserção/atualização bem
+      # sucedida: os valores do formulário daquela aba (como a página os
+      # tem, com modelo_janela etc.) + a aba. Aberturas das folhas não são
+      # guardadas (a esquadria nova começa fechada); a da persiana é estilo.
+      PREFERENCIAS = 'MF_Esquadrias'
+
+      def self.lembrar(produto, json)
+        bruto = JSON.parse(json)['params'].to_h
+        guardar = bruto.reject { |k, _| k.to_s.start_with?('abertura') && k.to_s != 'abertura_persiana' }
+        # Base64: write_default não guarda texto com aspas (o JSON vinha vazio).
+        Sketchup.write_default(PREFERENCIAS, "ultimo_#{produto}", [guardar.to_json].pack('m0'))
+        Sketchup.write_default(PREFERENCIAS, 'ultima_aba', produto)
+      rescue StandardError => e
+        puts "Esquadrias MF: não guardei a última configuração — #{e.message}"
+      end
+
+      def self.ultimos
+        PRODUTOS.keys.to_h do |p|
+          bruto = Sketchup.read_default(PREFERENCIAS, "ultimo_#{p}").to_s
+          [p, (JSON.parse(bruto.unpack1('m0').force_encoding('UTF-8')) rescue nil)]
+        end.compact.reject { |_, v| v.nil? }
+      end
+
       def self.ao_inserir(dialog, json)
         produto, params = ler_pedido(json)
         geometria, titulo = PRODUTOS.fetch(produto)
@@ -251,6 +275,7 @@ module MF
           JanelaParametrica.inserir(geometria, titulo, params)
           dialog.execute_script("mostrarStatus(#{"#{titulo.split.first} inserida — posicione com a ferramenta Mover.".to_json});")
         end
+        lembrar(produto, json)
       rescue ArgumentError => e
         dialog.execute_script("mostrarErro(#{e.message.to_json});")
       rescue StandardError => e
@@ -345,6 +370,8 @@ module MF
 
       def self.configuracao
         cfg = {
+          ultimos: ultimos,
+          ultima_aba: Sketchup.read_default(PREFERENCIAS, 'ultima_aba'),
           vao: vao_para_js,
           edicao: edicao_para_js,
           janela: {
