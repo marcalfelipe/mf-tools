@@ -26,6 +26,7 @@ module MF
     Sketchup.require(File.join(__dir__, 'core', 'banheiro', 'geometria'))
     Sketchup.require(File.join(__dir__, 'core', 'previa'))
     Sketchup.require(File.join(__dir__, 'core', 'vao'))
+    Sketchup.require(File.join(__dir__, 'ui', 'conta_gotas'))
     Sketchup.require(File.join(__dir__, 'ui', 'esquadrias_dialog'))
 
     # O Ajuste (Escala / Opções do componente / desfazer seguro) atende a

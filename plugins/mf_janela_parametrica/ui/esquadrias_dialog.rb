@@ -143,8 +143,13 @@ module MF
       def self.edicao_para_js
         return nil unless @edicao&.valid?
 
-        produto = Ajuste.produto_de(@edicao)
-        params = produto.ler(@edicao)
+        produto_js(@edicao)
+      end
+
+      # Aba do diálogo + parâmetros (formulário) de uma esquadria MF.
+      def self.produto_js(inst)
+        produto = Ajuste.produto_de(inst)
+        params = produto.ler(inst)
         nome =
           if produto == Porta::Geometria then params[:interna] == 1 ? 'porta_interna' : 'porta'
           elsif produto == Portinhola::Geometria then 'portinhola'
@@ -160,7 +165,22 @@ module MF
           quatro = params[:folhas_correr] == 4
           params = params.merge(modelo_janela: venez ? (quatro ? 2 : 1) : (quatro ? 4 : 3))
         end
-        { produto: nome, params: params, nome: @edicao.definition.name }
+        { produto: nome, params: params, nome: inst.definition.name }
+      end
+
+      # Conta-gotas: ferramenta de clique no modelo; a esquadria escolhida
+      # vai para a página, que copia o estilo dela.
+      def self.ao_conta_gotas(dialog)
+        model = Sketchup.active_model
+        model.select_tool(ContaGotas.new do |inst|
+          if inst&.valid?
+            dialog.execute_script("aplicarReferencia(#{produto_js(inst).to_json});")
+          else
+            dialog.execute_script("contaGotasCancelado();")
+          end
+        rescue StandardError => e
+          dialog.execute_script("mostrarErro(#{"Conta-gotas: #{e.message}".to_json});")
+        end)
       end
 
       def self.editar(geometria, params)
@@ -188,6 +208,7 @@ module MF
         dialog.add_action_callback('pronto') { |_ctx| EsquadriasDialog.ao_pronto(dialog) }
         dialog.add_action_callback('previa') { |_ctx, json| EsquadriasDialog.ao_previa(dialog, json) }
         dialog.add_action_callback('inserir') { |_ctx, json| EsquadriasDialog.ao_inserir(dialog, json) }
+        dialog.add_action_callback('conta_gotas') { |_ctx| EsquadriasDialog.ao_conta_gotas(dialog) }
         dialog.add_action_callback('fechar') { |_ctx| dialog.close }
       end
 
@@ -298,8 +319,32 @@ module MF
         end
       end
 
+      # Amostras clicáveis na prévia: { chave => [[id, nome, rgb, textura]] },
+      # só para os campos de lista que o produto tem (acabamento, cor, vidro).
+      def self.amostras(campos)
+        r = {}
+        if campos.key?(:madeira)
+          r[:madeira] = Formulas::TONS_LISTA.map do |id, (nome, rgb, tipo)|
+            imagem = tipo.is_a?(Array) ? arquivo_url(File.join(Geometria::PASTA_TEXTURAS, tipo[0])) : nil
+            [id, nome, rgb || Previa::LAMINA, imagem]
+          end
+        end
+        if campos.key?(:cor)
+          cores = campos.equal?(Portinhola::Geometria::CAMPOS) ? Portinhola::Formulas::CORES : JanelaAluminio::Formulas::CORES
+          r[:cor] = cores.map { |id, (nome, _, rgb)| [id, nome, rgb, nil] }
+        end
+        r[:vidro] = Banheiro::Formulas::VIDROS.map { |id, (nome, _, rgb, _)| [id, nome, rgb, nil] } if campos.key?(:vidro)
+        r
+      end
+
+      def self.arquivo_url(caminho)
+        return nil unless File.exist?(caminho)
+
+        "file:///#{File.expand_path(caminho).gsub(' ', '%20')}"
+      end
+
       def self.configuracao
-        {
+        cfg = {
           vao: vao_para_js,
           edicao: edicao_para_js,
           janela: {
@@ -343,6 +388,12 @@ module MF
             campos: campos_para_js(Portinhola::Geometria::CAMPOS, Portinhola::Formulas::PADRAO)
           }
         }
+        campos = { janela: OpcoesComponente::CAMPOS, balcao: OpcoesComponente::CAMPOS, porta: Porta::Geometria::CAMPOS,
+                   porta_interna: Porta::Geometria::CAMPOS, pantografica: Pantografica::Geometria::CAMPOS,
+                   aluminio3: Aluminio3::Geometria::CAMPOS, janela_aluminio: JanelaAluminio::Geometria::CAMPOS,
+                   banheiro: Banheiro::Geometria::CAMPOS, portinhola: Portinhola::Geometria::CAMPOS }
+        campos.each { |k, c| cfg[k][:amostras] = amostras(c) if cfg[k] }
+        cfg
       end
     end
   end

@@ -1,6 +1,7 @@
 # Janela de alumínio (alumínio NÃO leva veneziana): 2 folhas de vidro de
-# correr OU guilhotina (uma folha em cima, outra embaixo; a de baixo sobe),
-# com persiana integrada opcional (PersianaIntegrada). Medidas do perfil
+# correr OU guilhotina (uma folha em cima, outra embaixo; a de baixo sobe).
+# Persiana integrada opcional (PersianaIntegrada) só na de correr: a
+# guilhotina não leva persiana. Medidas do perfil
 # tiradas do bloco de referência "Janela com Persiana Integrada 2 Folhas":
 # marco de 8,8 de fundo encostado na face INTERNA da parede, transpasse das
 # folhas 4,1 (moldura 3,5 + baguete 0,6), folhas de 3 cm em dois trilhos.
@@ -57,6 +58,7 @@ module MF
           p[:modelo] = MODELOS.key?(p[:modelo]) ? p[:modelo] : 1
           p[:cor] = CORES.key?(p[:cor]) ? p[:cor] : 1
           %i[persiana arremate peitoril].each { |k| p[k] = p[k] == 1 ? 1 : 0 }
+          p[:persiana] = 0 if p[:modelo] == 2 # guilhotina não leva persiana
           p
         end
 

@@ -93,7 +93,7 @@
   .tela svg g[data-parte]:hover polygon { filter: brightness(1.18); }
   .tela svg g[data-parte]:hover { outline: none; }
   .dica-previa {
-    position: absolute; top: 10px; left: 12px; right: 12px; text-align: center;
+    position: absolute; top: 10px; left: 12px; right: 140px; text-align: center;
     font-size: 11px; color: var(--texto-suave); pointer-events: none;
   }
   /* Setas: lado do puxador (porta, vista montada). */
@@ -114,6 +114,38 @@
   .folhas { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: none; }
   .folhas.visivel { display: inline-flex; }
   .folhas button { background: var(--fundo); }
+  /* Amostras (acabamento / cor / vidro) dentro da prévia, canto de baixo. */
+  .amostras {
+    position: absolute; left: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(255,255,255,0.82); border-radius: 8px; padding: 6px 8px; max-width: 46%;
+  }
+  .amostras:empty { display: none; }
+  .amostras .linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .amostras .rotulo { font-size: 10px; color: var(--texto-suave); min-width: 58px; }
+  .amostra {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.25); background-size: cover; background-position: center;
+  }
+  .amostra:hover { transform: scale(1.12); }
+  .amostra.ativa { box-shadow: 0 0 0 2px var(--azul); }
+  /* Opções rápidas (veneziana / persiana / modelo), canto de baixo à direita. */
+  .opcoes-rapidas {
+    position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+    background: rgba(255,255,255,0.82); border-radius: 8px; padding: 6px 8px;
+  }
+  .opcoes-rapidas:empty { display: none; }
+  .opcoes-rapidas .linha { display: flex; align-items: center; gap: 6px; }
+  .opcoes-rapidas .rotulo { font-size: 10px; color: var(--texto-suave); }
+  .opcoes-rapidas .segmentos button { padding: 3px 10px; font-size: 11px; }
+  /* Conta-gotas: pega a referência de uma esquadria já desenhada. */
+  .conta-gotas {
+    position: absolute; top: 8px; right: 10px; display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--borda); background: var(--fundo); border-radius: 8px; padding: 5px 9px;
+    font: inherit; font-size: 12px; cursor: pointer; color: var(--texto);
+  }
+  .conta-gotas:hover { border-color: var(--azul); color: var(--azul); }
+  .conta-gotas.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .conta-gotas svg { width: 16px; height: 16px; }
   .aviso {
     position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px 10px; border-radius: 6px;
     background: #fef2f2; color: var(--erro); border: 1px solid #fecaca; display: none;
@@ -180,6 +212,12 @@
     </div>
     <div class="tela" id="tela">
       <div class="dica-previa" id="dica-previa"></div>
+      <button type="button" class="conta-gotas" id="conta-gotas" title="Clique aqui e depois numa esquadria MF do modelo: copia acabamento, cor e opções dela">
+        <svg viewBox="0 0 24 24"><path d="M3 21l3-1 9-9-2-2-9 9-1 3z" fill="#2563eb" stroke="#111827" stroke-width="1"/><path d="M13 7l4 4M15 5a3 3 0 1 1 4 4l-2 2-4-4z" fill="#374151" stroke="#111827" stroke-width="1"/></svg>
+        Conta-gotas
+      </button>
+      <div class="amostras" id="amostras"></div>
+      <div class="opcoes-rapidas" id="opcoes-rapidas"></div>
       <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
       <div class="setas" id="setas">
         <button type="button" class="seta" data-lado="esquerda" title="Puxador à esquerda">
@@ -340,23 +378,158 @@
       <div class="com-unidade"><input id="${id}" type="number" step="0.5" data-chave="${c.chave}" value="${v}"><span>${unidade}</span></div></div>`;
   }
 
+  // Campos que dependem de outro: guilhotina não leva persiana.
+  function campoEscondido(chave) {
+    return produto === 'janela_aluminio' && Number(valores.janela_aluminio.modelo) === 2 &&
+           ['persiana', 'abertura_persiana'].includes(chave);
+  }
+
   function montarFormulario() {
     const cfg = config[produto];
     let html = blocoVao();
     if (COM_MODELO.includes(produto)) {
       html += campoHtml({ chave: 'modelo_janela', rotulo: produto === 'balcao' ? 'Modelo da porta-balcão' : 'Modelo da janela', opcoes: cfg.modelos });
     }
-    html += cfg.campos.map(campoHtml).join('');
+    html += cfg.campos.filter(c => !campoEscondido(c.chave)).map(campoHtml).join('');
     const form = document.getElementById('formulario');
     form.innerHTML = html;
+    montarAmostras();
+    montarOpcoesRapidas();
     form.querySelectorAll('[data-chave]').forEach(el => {
       el.addEventListener('input', aoMudar);
       el.addEventListener('change', aoMudar);
     });
   }
 
+  // --- Amostras na prévia (acabamento / cor / vidro) --------------------
+  const ROTULOS_AMOSTRA = { madeira: 'Acabamento', cor: 'Cor', vidro: 'Vidro' };
+
+  function fundoAmostra(chave, rgb, imagem) {
+    const cor = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    if (imagem) return `background-image:url('${imagem}');background-color:${cor}`;
+    // Madeira sem foto: veio sugerido por listras finas sobre a cor do tom.
+    if (chave === 'madeira') return `background:repeating-linear-gradient(100deg,rgba(0,0,0,0.13) 0 1px,transparent 1px 4px),${cor}`;
+    return `background:${cor}`;
+  }
+
+  function montarAmostras() {
+    const caixa = document.getElementById('amostras');
+    const amostras = (config && config[produto] && config[produto].amostras) || {};
+    caixa.innerHTML = Object.entries(amostras).map(([chave, lista]) => {
+      const atual = Number(valores[produto][chave]);
+      const botoes = lista.map(([id, nome, rgb, imagem]) =>
+        `<button type="button" class="amostra${id === atual ? ' ativa' : ''}" data-chave="${chave}" data-valor="${id}"
+           title="${nome}" style="${fundoAmostra(chave, rgb, imagem)}"></button>`).join('');
+      return `<div class="linha"><span class="rotulo">${ROTULOS_AMOSTRA[chave] || chave}</span>${botoes}</div>`;
+    }).join('');
+  }
+
+  document.getElementById('amostras').addEventListener('click', ev => {
+    const b = ev.target.closest('.amostra');
+    if (!b) return;
+    valores[produto][b.dataset.chave] = Number(b.dataset.valor);
+    mostrarStatus(`${ROTULOS_AMOSTRA[b.dataset.chave]}: ${b.title}`);
+    montarFormulario();
+    pedirPrevia();
+  });
+
+  // --- Opções rápidas: veneziana (madeira) / persiana e modelo (alumínio) --
+  // Na janela e na porta-balcão de correr a veneziana é parte do modelo
+  // (1/2 = com veneziana, 3/4 = sem; 1/3 = 2 folhas, 2/4 = 4 folhas).
+  function opcoesRapidas() {
+    const v = valores[produto];
+    if (COM_MODELO.includes(produto)) {
+      const m = Number(v.modelo_janela);
+      return [['Folhas de correr', 'folhas', [[2, '2'], [4, '4']], [2, 4].includes(m) ? 4 : 2],
+              ['Veneziana', 'veneziana', [[1, 'Com'], [0, 'Sem']], [1, 2].includes(m) ? 1 : 0]];
+    }
+    // Porta: lado do puxador visto de fora (dobradiça do lado oposto).
+    if (PORTAS.includes(produto)) {
+      return [['Puxador', 'puxador_lado', [[2, '◀ Esquerda'], [1, 'Direita ▶']], Number(v.dobradica) === 2 ? 2 : 1]];
+    }
+    if (produto === 'pantografica') return [['Veneziana', 'venezianas', [[1, 'Com'], [0, 'Sem']], Number(v.venezianas)]];
+    if (produto === 'janela_aluminio') {
+      const modelo = [['Modelo', 'modelo', [[1, 'Correr'], [2, 'Guilhotina']], Number(v.modelo)]];
+      // Guilhotina não leva persiana.
+      return Number(v.modelo) === 2 ? modelo : modelo.concat([['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]]);
+    }
+    if (produto === 'aluminio3') return [['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]];
+    return [];
+  }
+
+  function montarOpcoesRapidas() {
+    document.getElementById('opcoes-rapidas').innerHTML = opcoesRapidas().map(([rotulo, chave, opcoes, atual]) =>
+      `<div class="linha"><span class="rotulo">${rotulo}</span><div class="segmentos">${opcoes.map(([val, nome]) =>
+        `<button type="button" data-chave="${chave}" data-valor="${val}" class="${val === atual ? 'ativo' : ''}">${nome}</button>`).join('')}</div></div>`).join('');
+  }
+
+  document.getElementById('opcoes-rapidas').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-chave]');
+    if (!b) return;
+    const chave = b.dataset.chave, val = Number(b.dataset.valor), v = valores[produto];
+    if (chave === 'veneziana') {
+      const quatro = [2, 4].includes(Number(v.modelo_janela));
+      v.modelo_janela = val ? (quatro ? 2 : 1) : (quatro ? 4 : 3);
+    } else if (chave === 'folhas') {
+      const venez = [1, 2].includes(Number(v.modelo_janela));
+      v.modelo_janela = venez ? (val === 4 ? 2 : 1) : (val === 4 ? 4 : 3);
+    } else if (chave === 'puxador_lado') {
+      v.dobradica = val; // 2 = dobradiça à direita → puxador à esquerda
+    } else {
+      v[chave] = val;
+      if (produto === 'janela_aluminio' && chave === 'modelo' && val === 2) v.persiana = 0; // guilhotina sem persiana
+    }
+    mostrarStatus(`${b.closest('.linha').querySelector('.rotulo').textContent}: ${b.textContent}`);
+    montarFormulario();
+    pedirPrevia();
+  });
+
+  // --- Conta-gotas: copia o estilo de uma esquadria já desenhada ---------
+  // Mesmo produto: tudo, menos medidas e aberturas. Produto diferente: só o
+  // que os dois têm em comum (acabamento, cor, guarnição, moldura…).
+  const COMUNS = ['madeira', 'cor', 'vidro', 'guarnicao_larg', 'moldura', 'moldura_larg', 'pingadeira',
+                  'persiana', 'arremate', 'peitoril', 'puxador'];
+  const NUNCA = ['largura', 'altura', 'profundidade'];
+
+  function aplicarReferencia(d) {
+    document.getElementById('conta-gotas').classList.remove('ativo');
+    const campos = config[produto].campos;
+    const mesmo = d.produto === produto;
+    const copiados = [];
+    for (const [k, v] of Object.entries(d.params)) {
+      if (NUNCA.includes(k) || k.startsWith('abertura')) continue;
+      if (!mesmo && !COMUNS.includes(k)) continue;
+      const c = k === 'modelo_janela' ? { rotulo: 'Modelo', opcoes: config[produto].modelos } : campos.find(x => x.chave === k);
+      if (!c) continue;
+      if (c.opcoes && !c.opcoes.some(o => o[0] === Number(v))) continue; // opção que este produto não tem
+      if (String(valores[produto][k]) !== String(v)) copiados.push(c.rotulo.replace(/ \(.*\)$/, ''));
+      valores[produto][k] = v;
+    }
+    mostrarStatus(copiados.length
+      ? `Copiado de ${d.nome}: ${copiados.join(', ')}.`
+      : `${d.nome}: nada diferente para copiar nesta aba.`);
+    montarFormulario();
+    pedirPrevia();
+  }
+
+  function contaGotasCancelado() {
+    document.getElementById('conta-gotas').classList.remove('ativo');
+    mostrarStatus('Conta-gotas cancelado.');
+  }
+
+  document.getElementById('conta-gotas').addEventListener('click', () => {
+    document.getElementById('conta-gotas').classList.add('ativo');
+    mostrarStatus('Conta-gotas: clique numa esquadria MF no modelo (Esc cancela).');
+    sketchup.conta_gotas();
+  });
+
   function aoMudar(ev) {
     valores[produto][ev.target.dataset.chave] = ev.target.value;
+    // Trocar o modelo da janela de alumínio mostra/esconde a persiana.
+    if (produto === 'janela_aluminio' && ev.target.dataset.chave === 'modelo' && ev.type === 'change') {
+      if (Number(ev.target.value) === 2) valores.janela_aluminio.persiana = 0;
+      montarFormulario();
+    }
     clearTimeout(espera);
     espera = setTimeout(pedirPrevia, 180);
   }
@@ -515,16 +688,16 @@
 
   function atualizarControlesPrevia() {
     const janela = COM_MODELO.includes(produto) && vista === 'montada';
-    document.getElementById('folhas').classList.toggle('visivel', janela);
+    document.getElementById('folhas').classList.toggle('visivel', false);
     const nf = janela && [2, 4].includes(Number(valores[produto].modelo_janela)) ? 4 : 2;
     document.querySelectorAll('#folhas button').forEach(b => b.classList.toggle('ativo', Number(b.dataset.folhas) === nf));
     const porta = ehPorta() && vista === 'montada';
-    document.getElementById('setas').classList.toggle('visivel', porta);
+    document.getElementById('setas').classList.toggle('visivel', false);
     const ladoPuxador = Number((valores[produto] || valores.porta).dobradica) === 2 ? 'esquerda' : 'direita';
     document.querySelectorAll('.seta').forEach(b => b.classList.toggle('ativa', b.dataset.lado === ladoPuxador));
     document.getElementById('dica-previa').textContent = vista !== 'montada' ? '' :
       (produto === 'porta_interna'
-        ? 'Clique na porta para abrir (0 · 50 · 100%) · setas: lado do puxador'
+        ? 'Clique na porta para abrir (0 · 50 · 100%) · lado do puxador no canto de baixo'
         : ehPorta()
         ? 'Clique na folha para trocar o modelo · no puxador para o tipo · na moldura para o acabamento'
         : produto === 'portinhola'
