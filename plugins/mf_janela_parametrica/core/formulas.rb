@@ -58,6 +58,11 @@ module MF
         6 => ['Madeira marrom', [145, 122, 102], ['madeira_marrom.jpg', 30.0]]
       }.freeze
 
+      # Opções oferecidas nas listas: alumínio pintado (:solido) saiu — janela
+      # de alumínio é o produto próprio (com/sem persiana, sem veneziana). O
+      # tom 5 continua em TONS_MADEIRA para as esquadrias já desenhadas com ele.
+      TONS_LISTA = TONS_MADEIRA.reject { |_, (_, _, tipo)| tipo == :solido }.freeze
+
       INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira balcao].freeze
 
       CONSTANTES = {

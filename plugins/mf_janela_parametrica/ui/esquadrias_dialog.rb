@@ -25,14 +25,15 @@ module MF
         'portinhola' => [Portinhola::Geometria, 'Veneziana de alumínio (portinhola)'],
         'pantografica' => [Pantografica::Geometria, 'Porta-balcão pantográfica'],
         'aluminio3' => [Aluminio3::Geometria, 'Porta-balcão de alumínio'],
-        'banheiro' => [Banheiro::Geometria, 'Janela de banheiro']
+        'banheiro' => [Banheiro::Geometria, 'Janela de banheiro'],
+        'janela_aluminio' => [JanelaAluminio::Geometria, 'Janela de alumínio']
       }.freeze
 
       # Produto → módulo de fórmulas (padrões e chaves válidas).
       def self.formulas_de(produto)
         { 'porta' => Porta::Formulas, 'porta_interna' => Porta::Formulas, 'portinhola' => Portinhola::Formulas,
           'pantografica' => Pantografica::Formulas, 'aluminio3' => Aluminio3::Formulas,
-          'banheiro' => Banheiro::Formulas }.fetch(produto, Formulas)
+          'banheiro' => Banheiro::Formulas, 'janela_aluminio' => JanelaAluminio::Formulas }.fetch(produto, Formulas)
       end
 
       def self.mostrar
@@ -150,6 +151,7 @@ module MF
           elsif produto == Pantografica::Geometria then 'pantografica'
           elsif produto == Aluminio3::Geometria then 'aluminio3'
           elsif produto == Banheiro::Geometria then 'banheiro'
+          elsif produto == JanelaAluminio::Geometria then 'janela_aluminio'
           elsif params[:balcao] == 1 then 'balcao'
           else 'janela'
           end
@@ -203,6 +205,7 @@ module MF
           when 'pantografica' then Previa.pantografica(params)
           when 'aluminio3' then Previa.aluminio3(params)
           when 'banheiro' then Previa.banheiro(params)
+          when 'janela_aluminio' then Previa.janela_aluminio(params)
           else Previa.janela(params)
           end
         dialog.execute_script("desenhar(#{dados.to_json});")
@@ -324,6 +327,10 @@ module MF
           aluminio3: {
             titulo: 'Alumínio 3 folhas',
             campos: campos_para_js(Aluminio3::Geometria::CAMPOS, Aluminio3::Formulas::PADRAO)
+          },
+          janela_aluminio: {
+            titulo: 'Janela de alumínio',
+            campos: campos_para_js(JanelaAluminio::Geometria::CAMPOS, JanelaAluminio::Formulas::PADRAO)
           },
           banheiro: {
             titulo: 'Janela de banheiro',

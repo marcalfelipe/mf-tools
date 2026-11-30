@@ -14,12 +14,14 @@ module MF
         File.join(__dir__, 'mf_janela_parametrica', 'core')
       )
       extensao.creator     = 'MF Tools'
-      extensao.version     = '1.1.0'
+      extensao.version     = '1.2.0'
       extensao.copyright   = '2026 MF Tools — GPL-3.0'
       extensao.description =
-        'Janelas (comum de correr e de banheiro maxim-ar), portas externas e ' \
+        'Janelas (madeira de correr, banheiro maxim-ar, alumínio de correr ou ' \
+        'guilhotina com persiana integrada opcional), portas externas e ' \
         'internas, portas-balcão (madeira de correr, pantográfica, alumínio 3 ' \
-        'folhas) e portinhola de alumínio, paramétricas. Diálogo com prévia ' \
+        'folhas com persiana opcional) e portinhola de alumínio, paramétricas. ' \
+        'Diálogo com prévia ' \
         'clicável, encaixe automático no vão e edição pelas Opções do ' \
         'componente ou pela Escala.'
 

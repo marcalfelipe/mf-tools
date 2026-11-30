@@ -31,7 +31,7 @@ module MF
         moldura_larg: ['MolduraLargura', 'Largura da moldura', :comprimento],
         venezianas: ['Venezianas', 'Venezianas', :lista, '&Sim=1&Não=0&'],
         folhas_correr: ['FolhasCorrer', 'Folhas de correr', :lista, '&2 folhas=2&4 folhas=4&'],
-        madeira: ['Acabamento', 'Acabamento', :lista, "&#{Formulas::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
+        madeira: ['Acabamento', 'Acabamento', :lista, "&#{Formulas::TONS_LISTA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
         abertura_esquerda: ['AberturaEsquerda', 'Abertura veneziana esquerda (%)', :numero],
         abertura_direita: ['AberturaDireita', 'Abertura veneziana direita (%)', :numero],
         abertura_correr: ['AberturaCorrer', 'Abertura da folha de correr (%)', :numero],

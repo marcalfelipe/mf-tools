@@ -20,21 +20,21 @@ module MF
           cor: ['Cor', 'Cor', :lista, "&#{Formulas::CORES.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
           fixa: ['Fixa', 'Folha fixa (vista de fora)', :lista, '&À esquerda=1&À direita=2&'],
           travessa: ['Travessa', 'Altura da travessa (centro, do piso)', :comprimento],
-          abertura: ['Abertura', 'Abertura das folhas móveis (%)', :numero]
+          abertura: ['Abertura', 'Abertura das folhas móveis (%)', :numero],
+          persiana: ['Persiana', 'Persiana integrada', :lista, '&Não=0&Sim=1&'],
+          abertura_persiana: ['AberturaPersiana', 'Persiana recolhida (%)', :numero]
         }.freeze
 
         def self.nome_definicao(params)
           cor = params[:cor] == 2 ? 'preto' : 'branco'
-          "Porta-balcão alumínio #{cor} 3 folhas #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
+          persiana = params[:persiana] == 1 ? ' com persiana' : ''
+          "Porta-balcão alumínio #{cor} 3 folhas#{persiana} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
         end
 
         def self.preencher(ents, plano, model)
-          _, nome, rgb = Formulas::CORES.fetch(plano[:valores][:cor])
-          mats = {
-            cor: JG.material(model, nome, rgb),
-            vidro: JG.material(model, 'MF Vidro incolor', [196, 222, 220], 0.24),
-            ferragem: JG.material(model, 'metal_ferragem', [140, 140, 148])
-          }
+          # Mesmas cores, materiais e persiana da janela de alumínio.
+          mats = JanelaAluminio::Geometria.materiais(model, plano[:valores][:cor])
+          JanelaAluminio::Geometria.colocar_fixas(ents, plano[:persiana], mats, model) unless plano[:persiana].empty?
           marco = ents.add_group
           marco.name = 'Marco'
           plano[:marco].each { |n, c| peca_lisa(marco.entities, n, c, mats[:cor]) }

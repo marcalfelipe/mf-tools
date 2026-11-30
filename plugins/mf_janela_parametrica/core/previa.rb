@@ -183,33 +183,89 @@ module MF
         dados.merge(produto: 'banheiro', ordem: %w[Moldura Guarnição Caixa Folha])
       end
 
+      # Retângulo de frente (x × z) de qualquer peça: caixa ou prisma em YZ.
+      def self.frente(c, dx = 0.0, dz = 0.0)
+        zs = c[:tipo] == :prisma_yz ? c[:pontos].map(&:last).minmax : c[:z]
+        retangulo([c[:x][0] + dx, c[:x][1] + dx], [zs[0] + dz, zs[1] + dz])
+      end
+
+      # Cor de cada papel nas esquadrias de alumínio.
+      def self.cor_aluminio(papel, cor)
+        case papel
+        when :vidro then [VIDRO, 0.6]
+        when :ferragem then [[140, 140, 148], 1.0]
+        when :escova then [[45, 45, 48], 1.0]
+        when :pedra then [[126, 124, 120], 1.0]
+        else [cor, 1.0]
+        end
+      end
+
+      # Persiana vista de fora: guias e caixa por cima de tudo; lâminas um
+      # pouco mais escuras (cada uma separada da vizinha pelo contorno).
+      def self.formas_persiana(pecas, cor)
+        formas = []
+        ordem = pecas.sort_by { |n, _| n.start_with?('Caixa') ? 2 : n.start_with?('Guia') ? 1 : 0 }
+        ordem.each do |nome, (c, papel)|
+          next if papel == :fita # por dentro, não aparece de fora
+
+          rgb = nome.start_with?('Lâmina') ? escurecer(cor, 0.9) : cor
+          formas << forma('Persiana', frente(c), rgb, 1.0, 'persiana')
+        end
+        formas
+      end
+
+      # Janela de alumínio, vista de fora: arremate (por dentro, em volta),
+      # marco, folhas (a de dentro primeiro), persiana e peitoril na frente.
+      def self.janela_aluminio(params)
+        plano = JanelaAluminio::Formulas.resolver(**params)
+        v = plano[:valores]
+        cor = JanelaAluminio::Formulas::CORES[v[:cor]][2]
+        formas = []
+        persiana = {}
+        frente_ = []
+        plano[:fixas].each do |nome, (c, papel)|
+          if nome.start_with?('Arremate') then formas << forma('Arremate', frente(c), cor)
+          elsif nome.start_with?('Marco') then frente_ << forma('Marco', frente(c), cor)
+          elsif nome.start_with?('Peitoril') then nil
+          else persiana[nome] = [c, papel]
+          end
+        end
+        formas.concat(frente_)
+        plano[:folhas].sort_by { |f| -f[:origem][1] }.each do |f|
+          ox, _, oz = f[:origem]
+          f[:pecas].each_value do |c, papel|
+            rgb, op = cor_aluminio(papel, cor)
+            formas << forma('Folhas', frente(c, ox, oz), rgb, op, 'folha')
+          end
+        end
+        formas.concat(formas_persiana(persiana, cor))
+        if (pe = plano[:fixas]['Peitoril'])
+          formas << forma('Peitoril', frente(pe[0]), cor_aluminio(:pedra, cor)[0], 1.0, 'peitoril')
+        end
+        { produto: 'janela_aluminio', formas: formas, largura: v[:largura], altura: v[:altura],
+          ordem: %w[Arremate Marco Folhas Persiana Peitoril] }
+      end
+
       # Alumínio 3 folhas, vista de fora: de dentro para fora (a fixa atrás,
-      # a veneziana na frente).
+      # a móvel da ponta na frente), persiana por cima.
       def self.aluminio3(params)
         plano = Aluminio3::Formulas.resolver(**params)
         v = plano[:valores]
         cor = Aluminio3::Formulas::CORES[v[:cor]][2]
-        metal = [140, 140, 148]
         formas = []
         plano[:marco].each_value { |c| formas << forma('Marco', contorno(c), cor) }
-        # Ordem do plano: fixa (trilho de dentro), vidro móvel, veneziana
-        # (trilho de fora) — a última desenhada fica na frente.
         plano[:folhas].each do |f|
           ox, _, oz = f[:origem]
           parte = f[:tipo] == :fixa ? 'fixa' : 'movel'
-          cat = { fixa: 'Vidro fixo', vidro: 'Vidro móvel', veneziana: 'Veneziana móvel' }[f[:tipo]]
+          cat = f[:tipo] == :fixa ? 'Vidro fixo' : 'Vidros móveis'
           f[:pecas].each_value do |c, papel|
-            rgb, op =
-              case papel
-              when :vidro then [VIDRO, 0.6]
-              when :ferragem then [metal, 1.0]
-              else [c[:tipo] == :prisma_yz ? escurecer(cor, 0.85) : cor, 1.0]
-              end
-            formas << forma(cat, contorno(c, ox, oz), rgb, op, parte)
+            rgb, op = cor_aluminio(papel, cor)
+            formas << forma(cat, frente(c, ox, oz), rgb, op, parte)
           end
         end
+        formas.concat(formas_persiana(plano[:persiana], cor))
         { produto: 'aluminio3', formas: formas, largura: v[:largura], altura: v[:altura],
-          ordem: ['Marco', 'Vidro fixo', 'Vidro móvel', 'Veneziana móvel'] }
+          ordem: ['Marco', 'Vidro fixo', 'Vidros móveis', 'Persiana'] }
       end
 
       def self.porta(params)

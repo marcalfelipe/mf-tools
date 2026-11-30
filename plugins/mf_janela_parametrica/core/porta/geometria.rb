@@ -26,7 +26,7 @@ module MF
           guarnicao_larg: ['GuarnicaoLargura', 'Largura da guarnição (mín. 5)', :comprimento],
           moldura: ['Moldura', 'Moldura (lado oposto à abertura)', :lista, "&#{JanelaParametrica::Formulas::ACABAMENTOS_MOLDURA.map { |id, nome| "#{nome}=#{id}" }.join('&')}&"],
           moldura_larg: ['MolduraLargura', 'Largura da moldura', :comprimento],
-          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JanelaParametrica::Formulas::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
+          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JanelaParametrica::Formulas::TONS_LISTA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
           abertura: ['Abertura', 'Abertura da folha (%)', :numero],
           interna: ['Tipo', 'Tipo de porta', :lista, '&Externa=0&Interna=1&']
         }.freeze

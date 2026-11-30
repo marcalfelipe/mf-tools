@@ -41,7 +41,8 @@ module MF
           alavanca_larg: 8.0, alavanca_alt: 2.0, alavanca_prof: 1.5, alavanca_z: 1.5
         }.freeze
 
-        LIMITES = { largura: [35.0, 120.0], altura: [35.0, 120.0], abertura: [0.0, 100.0] }.freeze
+        # Qualquer medida: o limite de verdade é a folha caber o vidro (validado em resolver).
+        LIMITES = { largura: [15.0, 400.0], altura: [15.0, 400.0], abertura: [0.0, 100.0] }.freeze
 
         def self.normalizar(entrada)
           p = PADRAO.merge(entrada.select { |k, v| PADRAO.key?(k) && !v.nil? })
@@ -74,6 +75,9 @@ module MF
             pingadeira: v[:pingadeira], moldura: v[:moldura], moldura_larg: v[:moldura_larg], balcao: 0
           )
         rescue ArgumentError => e
+          # As mensagens do plano da janela falam das folhas de correr, que
+          # aqui não existem.
+          raise ArgumentError, 'Medida pequena demais para a folha de vidro (mínimo 25 × 25 cm).' if e.message.include?('folha de correr')
           raise unless e.message.start_with?('Profundidade')
 
           raise ArgumentError, "Profundidade pequena demais para a janela de banheiro (mínimo #{num(minimo_profundidade)} cm)."

@@ -156,6 +156,7 @@
   <div class="segmentos" id="janelas">
     <button type="button" data-produto="janela" class="ativo">Comum (correr)</button>
     <button type="button" data-produto="banheiro">Banheiro (maxim-ar)</button>
+    <button type="button" data-produto="janela_aluminio">Alumínio</button>
   </div>
   <div class="segmentos" id="portas">
     <button type="button" data-produto="porta" class="ativo">Externa</button>
@@ -209,9 +210,9 @@
   let produto = 'janela';
   let vista = 'montada';
   let ultimo = null;
-  const valores = { janela: {}, banheiro: {}, balcao: {}, pantografica: {}, aluminio3: {}, porta: {}, porta_interna: {}, portinhola: {} };
-  const PRODUTOS = ['janela', 'banheiro', 'balcao', 'pantografica', 'aluminio3', 'porta', 'porta_interna', 'portinhola'];
-  const JANELAS = ['janela', 'banheiro'];
+  const valores = { janela: {}, banheiro: {}, janela_aluminio: {}, balcao: {}, pantografica: {}, aluminio3: {}, porta: {}, porta_interna: {}, portinhola: {} };
+  const PRODUTOS = ['janela', 'banheiro', 'janela_aluminio', 'balcao', 'pantografica', 'aluminio3', 'porta', 'porta_interna', 'portinhola'];
+  const JANELAS = ['janela', 'banheiro', 'janela_aluminio'];
   const PORTAS = ['porta', 'porta_interna'];
   const ehPorta = () => PORTAS.includes(produto);
   let ultimaPorta = 'porta';
@@ -445,7 +446,8 @@
     pantografica: { fundo: 'venezianas', moldura: 'moldura',
                     veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita',
                     vidro_esquerdo: 'abertura_vidro_esquerda', vidro_direito: 'abertura_vidro_direita' },
-    aluminio3: { fundo: 'cor', fixa: 'fixa', movel: 'abertura' },
+    aluminio3: { fundo: 'cor', fixa: 'fixa', movel: 'abertura', persiana: 'abertura_persiana' },
+    janela_aluminio: { fundo: 'persiana', folha: 'abertura', persiana: 'abertura_persiana', peitoril: 'peitoril' },
     banheiro: { fundo: 'vidro', folha: 'abertura', moldura: 'moldura', pingadeira: 'pingadeira' }
   };
 
@@ -457,11 +459,12 @@
     abertura_correr: [0, 50, 100],
     abertura_vidro_esquerda: [0, 15, 30, 60, 80, 100],
     abertura_vidro_direita: [0, 15, 30, 60, 80, 100],
-    abertura: [0, 50, 100]
+    abertura: [0, 50, 100],
+    abertura_persiana: [0, 50, 100]
   };
   const NOMES_ABERTURA = {
     abertura_esquerda: 'Veneziana esquerda', abertura_direita: 'Veneziana direita', abertura_correr: 'Folha de correr',
-    abertura_vidro_esquerda: 'Vidro esquerdo', abertura_vidro_direita: 'Vidro direito', abertura: 'Folhas móveis'
+    abertura_vidro_esquerda: 'Vidro esquerdo', abertura_vidro_direita: 'Vidro direito', abertura: 'Folhas móveis', abertura_persiana: 'Persiana recolhida'
   };
 
   function ciclarAbertura(chave) {
@@ -470,7 +473,7 @@
     const novo = passos.find(p => p > atual + 1e-6);
     valores[produto][chave] = novo === undefined ? passos[0] : novo;
     const v = valores[produto][chave];
-    mostrarStatus(`${produto === 'banheiro' ? 'Maxim-ar' : produto === 'porta_interna' ? 'Porta' : NOMES_ABERTURA[chave]}: ${v}% ${v === 0 ? '(fechada)' : v === 100 ? '(aberta)' : ''}`);
+    mostrarStatus(`${chave === 'abertura_persiana' ? NOMES_ABERTURA[chave] : produto === 'banheiro' ? 'Maxim-ar' : produto === 'porta_interna' ? 'Porta' : produto === 'janela_aluminio' ? 'Folha' : NOMES_ABERTURA[chave]}: ${v}% ${v === 0 ? '(fechada)' : v === 100 ? '(aberta)' : ''}`);
     montarFormulario();
     pedirPrevia();
   }
@@ -527,7 +530,9 @@
         : produto === 'portinhola'
         ? 'Vista de fora · clique na veneziana para trocar a cor · nas dobradiças para trocar o lado'
         : produto === 'aluminio3'
-        ? 'Vista de fora · clique nas folhas móveis para abrir (0 · 50 · 100%) · na fixa troca o lado · no marco troca a cor'
+        ? 'Vista de fora · clique nas folhas móveis para abrir (0 · 50 · 100%) · na fixa troca o lado · na persiana recolhe · no marco troca a cor'
+        : produto === 'janela_aluminio'
+        ? 'Vista de fora · clique no fundo liga/desliga a persiana · na persiana recolhe (0 · 50 · 100%) · na folha abre'
         : produto === 'banheiro'
         ? 'Vista de fora · clique na folha para abrir o maxim-ar (0 · 50 · 100%) · no fundo troca o vidro · na moldura o acabamento'
         : produto === 'pantografica'

@@ -18,7 +18,7 @@ module MF
           altura: ['Altura', 'Altura total (caixaria)', :comprimento],
           profundidade: ['Profundidade', 'Espessura da parede', :comprimento],
           venezianas: ['Venezianas', 'Venezianas por fora', :lista, '&Sim=1&Não=0&'],
-          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JF::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
+          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JF::TONS_LISTA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
           guarnicao_larg: ['GuarnicaoLargura', 'Largura da guarnição (mín. 5)', :comprimento],
           moldura: ['Moldura', 'Moldura externa', :lista, "&#{JF::ACABAMENTOS_MOLDURA.map { |id, nome| "#{nome}=#{id}" }.join('&')}&"],
           moldura_larg: ['MolduraLargura', 'Largura da moldura', :comprimento],

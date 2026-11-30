@@ -15,8 +15,11 @@ module MF
     Sketchup.require(File.join(__dir__, 'core', 'portinhola', 'formulas'))
     Sketchup.require(File.join(__dir__, 'core', 'portinhola', 'geometria'))
     Sketchup.require(File.join(__dir__, 'core', 'produto_simples'))
+    Sketchup.require(File.join(__dir__, 'core', 'persiana_integrada'))
     Sketchup.require(File.join(__dir__, 'core', 'aluminio3', 'formulas'))
     Sketchup.require(File.join(__dir__, 'core', 'aluminio3', 'geometria'))
+    Sketchup.require(File.join(__dir__, 'core', 'janela_aluminio', 'formulas'))
+    Sketchup.require(File.join(__dir__, 'core', 'janela_aluminio', 'geometria'))
     Sketchup.require(File.join(__dir__, 'core', 'pantografica', 'formulas'))
     Sketchup.require(File.join(__dir__, 'core', 'pantografica', 'geometria'))
     Sketchup.require(File.join(__dir__, 'core', 'banheiro', 'formulas'))
@@ -32,6 +35,7 @@ module MF
     Ajuste.registrar(Aluminio3::Geometria)
     Ajuste.registrar(Pantografica::Geometria)
     Ajuste.registrar(Banheiro::Geometria)
+    Ajuste.registrar(JanelaAluminio::Geometria)
     Ajuste.instalar
 
     # Insere a esquadria no contexto em edição, no ponto para onde a câmera
