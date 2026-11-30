@@ -355,6 +355,7 @@ module MF
         when :cilindro then peca_cilindro(ents, nome, c, material)
         when :prisma_xz then peca_prisma(ents, nome, c, material, sal)
         when :prisma_yz then peca_prisma_yz(ents, nome, c, material, sal)
+        when :puxador_alca then peca_puxador_alca(ents, nome, c, material)
         else peca_caixa(ents, nome, c, material, sal)
         end
       end
@@ -423,6 +424,40 @@ module MF
         face.reverse! if face.normal.dot(direcao) < 0
         face.pushpull((l1 - l0).cm)
         pintar(g, material, "#{sal}|#{nome}|#{c[:x].inspect}|#{c[:z].inspect}")
+        g
+      end
+
+      # Puxador de alça dentro da caixa c (sai da face y1 para −Y): duas
+      # rosetas, duas hastes e a barra vertical, cilindros de 12 lados, cada
+      # parte num grupo (sólidos separados).
+      def self.peca_puxador_alca(ents, nome, c, material)
+        g = ents.add_group
+        g.name = nome
+        x0, x1 = c[:x]; y0, y1 = c[:y]; z0, z1 = c[:z]
+        cx = (x0 + x1) / 2
+        rr = [0.65, (x1 - x0) / 2].min # roseta
+        rh = 0.28                       # haste
+        rb = [0.45, (y1 - y0) / 4].min  # barra
+        yb = y0 + rb                    # centro da barra
+        zs = [z0 + rr + 0.05, z1 - rr - 0.05]
+        cilindro_y = lambda do |nome_parte, zc, r, ya, yb_|
+          p = g.entities.add_group
+          p.name = nome_parte
+          f = p.entities.add_face(p.entities.add_circle(Geom::Point3d.new(cx.cm, yb_.cm, zc.cm), Y_AXIS, r.cm, 12))
+          f.reverse! if f.normal.y > 0
+          f.pushpull((yb_ - ya).cm)
+          p.material = material
+        end
+        zs.each_with_index do |zc, i|
+          cilindro_y.("Roseta #{i + 1}", zc, rr, y1 - 0.2, y1)
+          cilindro_y.("Haste #{i + 1}", zc, rh, yb, y1 - 0.2)
+        end
+        barra = g.entities.add_group
+        barra.name = 'Barra'
+        f = barra.entities.add_face(barra.entities.add_circle(Geom::Point3d.new(cx.cm, yb.cm, (zs[0] - rh).cm), Z_AXIS, rb.cm, 12))
+        f.reverse! if f.normal.z < 0
+        f.pushpull((zs[1] - zs[0] + 2 * rh).cm)
+        barra.material = material
         g
       end
 

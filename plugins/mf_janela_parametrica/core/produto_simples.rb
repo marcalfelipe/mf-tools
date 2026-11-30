@@ -72,7 +72,24 @@ module MF
           f.back_material = material
         end
         g.material = material
+        suavizar(g.entities)
         g
+      end
+
+      # Perfis curvos (caixa da persiana, lâminas, régua): as arestas entre
+      # faces quase alinhadas ficam suaves — a curva aparece lisa, sem os
+      # segmentos desenhados.
+      ANGULO_SUAVE = 25.0 * Math::PI / 180
+
+      def suavizar(ents)
+        ents.grep(Sketchup::Edge).each do |e|
+          f1, f2 = e.faces
+          next unless f1 && f2 && e.faces.length == 2
+          next unless f1.normal.angle_between(f2.normal) < ANGULO_SUAVE
+
+          e.soft = true
+          e.smooth = true
+        end
       end
     end
   end

@@ -82,7 +82,7 @@ module MF
         folga_inf_correr: 0.5, esp_vidro: 0.5, trilho: 1.0, trilho_alt: 0.7,
         dob_altura: 7.0, dob_raio: 0.5, dob_chapa: 2.5, dob_esp: 0.2, dob_margem: 12.0,
         palheta_chanfro: 0.12, baguete: 0.8, concha_larg: 2.0, concha_alt: 12.0, concha_esp: 0.1,
-        puxador_larg: 1.2, puxador_alt: 4.0, puxador_prof: 1.5, batente_larg: 1.2, batente_prof: 0.85, batente_folga: 0.15,
+        puxador_larg: 1.4, puxador_alt: 8.0, puxador_prof: 2.2, batente_larg: 1.2, batente_prof: 0.85, batente_folga: 0.15,
         folga_encontro: 0.2, guarnicao: 1, guarnicao_esp: 2.0, guarnicao_min: 5.0, guarnicao_max: 30.0,
         pingadeira_proj: 3.0,
         moldura_esp: 2.0, moldura_min: 3.0, moldura_max: 30.0,
@@ -482,11 +482,13 @@ module MF
             da_externa << caixa(lado_ext, [y1, y1 + es], zz)
             da_interna << caixa(lado_int, [y1, y1 + es], zz)
           end
-          # Puxador na face da frente da folha interna, no montante da borda
-          # livre (a que fica no centro da janela), à meia altura.
+          # Puxador de alça (rosetas + hastes + barra redonda) na face da
+          # frente da folha interna, no montante da borda livre (a que fica no
+          # centro da janela), à meia altura. Para a verificação de giro ele
+          # é a caixa que o envolve (tipo desconhecido = caixa).
           xc = sinal.negative? ? x.(interna) + wv - fv / 2 : x.(interna) + fv / 2
           puxador = caixa([xc - v[:puxador_larg] / 2, xc + v[:puxador_larg] / 2], [y0 - v[:puxador_prof], y0],
-                          [z0 + hv / 2 - v[:puxador_alt] / 2, z0 + hv / 2 + v[:puxador_alt] / 2])
+                          [z0 + hv / 2 - v[:puxador_alt] / 2, z0 + hv / 2 + v[:puxador_alt] / 2]).merge(tipo: :puxador_alca)
           {
             nome: nome,
             externa: { origem: [x.(externa), y0, z0], eixo: [eixo_caixaria_x, y0 - r], angulo: sinal * angulo, dobradicas: da_externa, extras: {} },

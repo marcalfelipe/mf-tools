@@ -77,8 +77,10 @@ module MF
           raise ArgumentError, 'Profundidade grande demais (máximo 80 cm).' if v[:profundidade] > 80
         end
 
-        def self.caixa(x, y, z)
-          { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: 0.0 }
+        CHANFRO = 0.2 # quina quebrada dos perfis (vidro e pedra: retos)
+
+        def self.caixa(x, y, z, chanfro = CHANFRO)
+          { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: chanfro }
         end
 
         # { valores:, fixas: {nome => [caixa, papel]}, folhas: [{nome, origem, pecas}] }
@@ -99,7 +101,7 @@ module MF
           if v[:peitoril] == 1
             # O peitoril vai até a face de fora (ou até a persiana, se ela sair da parede) + pingadeira.
             fora = com_persiana ? [p, MARCO_PROF + PI_.profundidade_externa].max : p
-            fixas['Peitoril'] = [caixa([0, l], [-fora - PEITORIL[:pingadeira], 0], [0, z0]), :pedra]
+            fixas['Peitoril'] = [caixa([0, l], [-fora - PEITORIL[:pingadeira], 0], [0, z0], 0.0), :pedra]
           end
           if v[:arremate] == 1
             a = ARREMATE[:larg]; ya = [0, ARREMATE[:esp]]
@@ -163,7 +165,7 @@ module MF
             'Montante direito' => [caixa([w - pf, w], [0, e], [0, hf]), :cor],
             'Travessa inferior' => [caixa([pf, w - pf], [0, e], [0, pf]), :cor],
             'Travessa superior' => [caixa([pf, w - pf], [0, e], [hf - pf, hf]), :cor],
-            'Vidro' => [caixa([pf, w - pf], [e / 2 - ESP_VIDRO / 2, e / 2 + ESP_VIDRO / 2], [pf, hf - pf]), :vidro]
+            'Vidro' => [caixa([pf, w - pf], [e / 2 - ESP_VIDRO / 2, e / 2 + ESP_VIDRO / 2], [pf, hf - pf], 0.0), :vidro]
           }
           return { nome: nome, origem: origem, largura: w, altura: hf, pecas: pecas } unless encontro
 

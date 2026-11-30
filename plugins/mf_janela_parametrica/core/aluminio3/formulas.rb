@@ -66,8 +66,9 @@ module MF
           raise ArgumentError, "A travessa (altura do centro, do piso) vai de #{num(tmin.ceil)} a #{num(tmax.floor)} cm."
         end
 
+        # Quina quebrada dos perfis (o vidro passa chanfro: 0).
         def self.caixa(x, y, z, extra = {})
-          { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: 0.0 }.merge(extra)
+          { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: 0.2 }.merge(extra)
         end
 
         # { valores:, marco: {nome => caixa}, folhas: [{nome, tipo, origem, pecas: {nome => [caixa, papel]}}] }
@@ -141,7 +142,7 @@ module MF
           paineis = { 'baixo' => [pb, zt - pf / 2], 'cima' => [zt + pf / 2, hf - pf] }
           ym = e / 2
           paineis.each do |lado, (za, zb)|
-            pecas["Vidro #{lado}"] = [c.([pf, w - pf], [ym - ESP_VIDRO / 2, ym + ESP_VIDRO / 2], [za, zb]), :vidro]
+            pecas["Vidro #{lado}"] = [caixa([pf, w - pf], [ym - ESP_VIDRO / 2, ym + ESP_VIDRO / 2], [za, zb], chanfro: 0.0), :vidro]
           end
           # Puxador no montante do lado da fixa: concha rasa por dentro (cabe
           # na folga entre trilhos: a folha passa sobre a vizinha).

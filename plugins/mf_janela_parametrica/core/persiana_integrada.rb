@@ -29,8 +29,22 @@ module MF
         FAIXA + FUNDO_CAIXA
       end
 
-      def self.caixa(x, y, z)
-        { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: 0.0 }
+      CHANFRO_PERFIL = 0.25 # quina quebrada das guias (perfil extrudado)
+      RAIO_CAIXA = 6.0      # frente da caixa arredondada (lado do ambiente)
+      TAMPA_LATERAL = 0.6
+      ESCOVA = 0.4          # escovinha nas abas das guias
+      CURVA_LAMINA = 0.3    # quanto a lâmina abaula para fora
+
+      def self.caixa(x, y, z, chanfro = 0.0)
+        { x: x.map(&:to_f), y: y.map(&:to_f), z: z.map(&:to_f), chanfro: chanfro }
+      end
+
+      def self.prisma(x, pontos)
+        { tipo: :prisma_yz, x: x.map(&:to_f), chanfro: 0.0, pontos: pontos.map { |y, z| [y.to_f, z.to_f] } }
+      end
+
+      def self.arco(cy, cz, r, de, ate, n)
+        (0..n).map { |k| a = (de + (ate - de) * k.to_f / n) * Math::PI / 180; [cy + r * Math.cos(a), cz + r * Math.sin(a)] }
       end
 
       # l: largura total; h: altura total; z0: base (sobre o peitoril, se
@@ -42,15 +56,28 @@ module MF
         zt = h - CAIXA_ALT
         ym = (yb0 + yb1) / 2
         pecas = {}
-        pecas['Caixa da persiana'] = [caixa([0, l], [yb0 - FUNDO_CAIXA, TAMPA], [zt, h]), :cor]
 
-        # Guias em U (alma + duas abas), a cortina corre entre as abas.
+        # Caixa do rolo: corte com a frente (lado do ambiente) arredondada,
+        # como no bloco de referência; corpo + duas tampas laterais.
+        yc = yb0 - FUNDO_CAIXA
+        r = RAIO_CAIXA
+        corte = [[yc, zt], [TAMPA, zt]] + arco(TAMPA - r, h - r, r, 0, 90, 8) + [[yc, h]]
+        t = TAMPA_LATERAL
+        pecas['Caixa da persiana'] = [prisma([t, l - t], corte), :cor]
+        pecas['Caixa da persiana tampa esquerda'] = [prisma([0, t], corte), :cor]
+        pecas['Caixa da persiana tampa direita'] = [prisma([l - t, l], corte), :cor]
+
+        # Guias em U (alma + duas abas, quinas quebradas) com escovinha por
+        # dentro das abas; a cortina corre entre as escovinhas.
+        ch = CHANFRO_PERFIL
         { 'esquerda' => [0, 1], 'direita' => [l, -1] }.each do |lado, (x0, s)|
           alma = [x0, x0 + s * GUIA_ALMA].sort
           abas = [x0 + s * GUIA_ALMA, x0 + s * GUIA_LARG].sort
-          pecas["Guia #{lado}"] = [caixa(alma, [yb0, yb1], [z0, zt]), :cor]
-          pecas["Guia #{lado} aba de fora"] = [caixa(abas, [yb0, yb0 + ABA], [z0, zt]), :cor]
-          pecas["Guia #{lado} aba de dentro"] = [caixa(abas, [yb1 - ABA, yb1], [z0, zt]), :cor]
+          pecas["Guia #{lado}"] = [caixa(alma, [yb0, yb1], [z0, zt], ch), :cor]
+          pecas["Guia #{lado} aba de fora"] = [caixa(abas, [yb0, yb0 + ABA], [z0, zt], ch), :cor]
+          pecas["Guia #{lado} aba de dentro"] = [caixa(abas, [yb1 - ABA, yb1], [z0, zt], ch), :cor]
+          pecas["Guia #{lado} escovinha de fora"] = [caixa(abas, [yb0 + ABA, yb0 + ABA + ESCOVA], [z0, zt]), :escova]
+          pecas["Guia #{lado} escovinha de dentro"] = [caixa(abas, [yb1 - ABA - ESCOVA, yb1 - ABA], [z0, zt]), :escova]
         end
 
         # Cortina: régua final + lâminas até a caixa (a de cima é cortada).
@@ -58,7 +85,11 @@ module MF
         base_min = z0 + FOLGA_BASE
         base_max = zt - REGUA - 0.5
         zb = base_min + abertura.to_f.clamp(0, 100) / 100.0 * (base_max - base_min)
-        pecas['Régua final'] = [caixa(xr, [ym - LAMINA_ESP / 2, ym + LAMINA_ESP / 2], [zb, zb + REGUA]), :cor]
+        e = LAMINA_ESP / 2
+        # Régua: base arredondada (meia-cana) com escovinha embaixo.
+        pecas['Régua final'] = [prisma(xr, [[ym - e, zb + 0.6 + e]] + arco(ym, zb + 0.6 + e, e, 180, 360, 6)[1..-2] +
+                                             [[ym + e, zb + 0.6 + e], [ym + e, zb + REGUA], [ym - e, zb + REGUA]]), :cor]
+        pecas['Régua final escovinha'] = [caixa(xr, [ym - 0.2, ym + 0.2], [zb, zb + 0.6]), :escova]
         k = 0
         za = zb + REGUA
         while za < zt - 0.3
@@ -70,17 +101,20 @@ module MF
 
         # Fita (por dentro), no canto direito visto de fora.
         xf = [l - FITA[:recuo] - FITA[:larg], l - FITA[:recuo]]
-        pecas['Fita da persiana'] = [caixa(xf, [0, FITA[:prof]], [z0 + FITA[:base], zt]), :fita]
+        pecas['Fita da persiana'] = [caixa(xf, [0, FITA[:prof]], [z0 + FITA[:base], zt], 0.3), :fita]
 
-        { pecas: pecas, y_externo: yb0 - FUNDO_CAIXA, z_caixa: zt, laminas: k, base_cortina: zb }
+        { pecas: pecas, y_externo: yc, z_caixa: zt, laminas: k, base_cortina: zb }
       end
 
-      # Seção da lâmina (corte YZ): hexágono abaulado, extrudado em X.
+      # Seção da lâmina (corte YZ): perfil abaulado para fora (como a
+      # lâmina de referência), espessura 1,0 dentro da faixa de 1,3.
       def self.lamina(xr, ym, za, zc)
         e = LAMINA_ESP / 2
-        zm = (za + zc) / 2
-        { tipo: :prisma_yz, x: xr.map(&:to_f), chanfro: 0.0,
-          pontos: [[ym - e * 0.7, za], [ym + e * 0.7, za], [ym + e, zm], [ym + e * 0.7, zc], [ym - e * 0.7, zc], [ym - e, zm]].map { |y, z| [y.to_f, z.to_f] } }
+        n = 8
+        curva = ->(t) { CURVA_LAMINA * Math.sin(Math::PI * t) }
+        fora = (0..n).map { |k| t = k.to_f / n; [ym - e + CURVA_LAMINA - curva.(t), za + (zc - za) * t] }
+        dentro = (0..n).map { |k| t = k.to_f / n; [ym + e - curva.(t), za + (zc - za) * t] }.reverse
+        prisma(xr, fora + dentro)
       end
     end
   end
