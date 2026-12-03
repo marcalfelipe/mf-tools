@@ -246,7 +246,7 @@ module MF
           ordem: %w[Arremate Marco Folhas Persiana Peitoril] }
       end
 
-      # Alumínio 3 folhas, vista de fora: de dentro para fora (a fixa atrás,
+      # Alumínio (2 a 8 folhas), vista de fora: de dentro para fora (a fixa atrás,
       # a móvel da ponta na frente), persiana por cima.
       def self.aluminio3(params)
         plano = Aluminio3::Formulas.resolver(**params)

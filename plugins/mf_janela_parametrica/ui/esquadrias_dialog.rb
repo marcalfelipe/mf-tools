@@ -397,7 +397,7 @@ module MF
             campos: campos_para_js(Pantografica::Geometria::CAMPOS, Pantografica::Formulas::PADRAO)
           },
           aluminio3: {
-            titulo: 'Alumínio 3 folhas',
+            titulo: 'Porta-balcão de alumínio',
             campos: campos_para_js(Aluminio3::Geometria::CAMPOS, Aluminio3::Formulas::PADRAO)
           },
           janela_aluminio: {

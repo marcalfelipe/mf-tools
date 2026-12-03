@@ -1,4 +1,4 @@
-# Monta a porta-balcão de alumínio 3 folhas (Aluminio3::Formulas) no
+# Monta a porta-balcão de alumínio de correr (2 a 8 folhas, Aluminio3::Formulas) no
 # SketchUp. Materiais: aluminio_branco / aluminio_preto (os mesmos da
 # portinhola), vidro e ferragem do Esquadrias MF.
 
@@ -22,13 +22,14 @@ module MF
           travessa: ['Travessa', 'Altura da travessa (centro, do piso)', :comprimento],
           abertura: ['Abertura', 'Abertura das folhas móveis (%)', :numero],
           persiana: ['Persiana', 'Persiana integrada', :lista, '&Não=0&Sim=1&'],
-          abertura_persiana: ['AberturaPersiana', 'Persiana recolhida (%)', :numero]
+          abertura_persiana: ['AberturaPersiana', 'Persiana recolhida (%)', :numero],
+          folhas: ['Folhas', 'Número de folhas (2 a 8)', :numero]
         }.freeze
 
         def self.nome_definicao(params)
           cor = params[:cor] == 2 ? 'preto' : 'branco'
           persiana = params[:persiana] == 1 ? ' com persiana' : ''
-          "Porta-balcão alumínio #{cor} 3 folhas#{persiana} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
+          "Porta-balcão alumínio #{cor} #{params[:folhas] || 3} folhas#{persiana} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
         end
 
         def self.preencher(ents, plano, model)

@@ -137,6 +137,10 @@
   .opcoes-rapidas .linha { display: flex; align-items: center; gap: 6px; }
   .opcoes-rapidas .rotulo { font-size: 10px; color: var(--texto-suave); }
   .opcoes-rapidas .segmentos button { padding: 3px 10px; font-size: 11px; }
+  .opcoes-rapidas .quantidade {
+    width: 46px; padding: 3px 4px; font: inherit; font-size: 11px; text-align: center;
+    border: 1px solid var(--borda); border-radius: 6px; background: var(--fundo);
+  }
   /* Conta-gotas: pega a referência de uma esquadria já desenhada. */
   .conta-gotas {
     position: absolute; top: 8px; right: 10px; display: inline-flex; align-items: center; gap: 6px;
@@ -197,7 +201,7 @@
   <div class="segmentos" id="balcoes">
     <button type="button" data-produto="balcao" class="ativo">Madeira de correr</button>
     <button type="button" data-produto="pantografica">Pantográfica</button>
-    <button type="button" data-produto="aluminio3">Alumínio 3 folhas</button>
+    <button type="button" data-produto="aluminio3">Alumínio</button>
   </div>
 </div>
 <main>
@@ -396,8 +400,11 @@
 
   // Campos que dependem de outro: guilhotina não leva persiana.
   function campoEscondido(chave) {
-    return produto === 'janela_aluminio' && Number(valores.janela_aluminio.modelo) === 2 &&
-           ['persiana', 'abertura_persiana'].includes(chave);
+    if (produto === 'janela_aluminio' && Number(valores.janela_aluminio.modelo) === 2 &&
+        ['persiana', 'abertura_persiana'].includes(chave)) return true;
+    // Alumínio com número par de folhas (4+): fixas nas duas pontas — sem "lado da fixa".
+    const nf = Number(valores.aluminio3.folhas);
+    return produto === 'aluminio3' && chave === 'fixa' && nf % 2 === 0 && nf >= 4;
   }
 
   function montarFormulario() {
@@ -469,15 +476,33 @@
       // Guilhotina não leva persiana.
       return Number(v.modelo) === 2 ? modelo : modelo.concat([['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]]);
     }
-    if (produto === 'aluminio3') return [['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]];
+    if (produto === 'aluminio3') {
+      return [['Folhas', 'folhas', [[2, '2'], [3, '3'], [4, '4']], Number(v.folhas), true],
+              ['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]];
+    }
     return [];
   }
 
+  // `digitar`: além dos botões, um campo para digitar outro número (folhas).
   function montarOpcoesRapidas() {
-    document.getElementById('opcoes-rapidas').innerHTML = opcoesRapidas().map(([rotulo, chave, opcoes, atual]) =>
+    document.getElementById('opcoes-rapidas').innerHTML = opcoesRapidas().map(([rotulo, chave, opcoes, atual, digitar]) =>
       `<div class="linha"><span class="rotulo">${rotulo}</span><div class="segmentos">${opcoes.map(([val, nome]) =>
-        `<button type="button" data-chave="${chave}" data-valor="${val}" class="${val === atual ? 'ativo' : ''}">${nome}</button>`).join('')}</div></div>`).join('');
+        `<button type="button" data-chave="${chave}" data-valor="${val}" class="${val === atual ? 'ativo' : ''}">${nome}</button>`).join('')}</div>` +
+      (digitar ? `<input type="number" class="quantidade" data-chave="${chave}" min="2" max="8" step="1" value="${atual}" title="Outro número de folhas (2 a 8)">` : '') +
+      `</div>`).join('');
   }
+
+  // Número de folhas digitado (2 a 8).
+  document.getElementById('opcoes-rapidas').addEventListener('change', ev => {
+    const campo = ev.target.closest('input.quantidade');
+    if (!campo) return;
+    const n = Math.round(Number(campo.value));
+    if (!(n >= 2 && n <= 8)) { mostrarStatus('Número de folhas: de 2 a 8.'); campo.value = valores[produto][campo.dataset.chave]; return; }
+    valores[produto][campo.dataset.chave] = n;
+    mostrarStatus(`Folhas: ${n}`);
+    montarFormulario();
+    pedirPrevia();
+  });
 
   document.getElementById('opcoes-rapidas').addEventListener('click', ev => {
     const b = ev.target.closest('button[data-chave]');
@@ -486,7 +511,7 @@
     if (chave === 'veneziana') {
       const quatro = [2, 4].includes(Number(v.modelo_janela));
       v.modelo_janela = val ? (quatro ? 2 : 1) : (quatro ? 4 : 3);
-    } else if (chave === 'folhas') {
+    } else if (chave === 'folhas' && COM_MODELO.includes(produto)) {
       const venez = [1, 2].includes(Number(v.modelo_janela));
       v.modelo_janela = venez ? (val === 4 ? 2 : 1) : (val === 4 ? 4 : 3);
     } else if (chave === 'puxador_lado') {
