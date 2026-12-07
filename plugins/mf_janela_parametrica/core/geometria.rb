@@ -157,7 +157,9 @@ module MF
       # Termina em " cm": se o nome terminasse em dígito, numa colisão o
       # SketchUp trataria os dígitos finais como contador ("…x#1").
       def self.nome_definicao(params)
-        "#{params[:balcao] == 1 ? 'Porta-balcão' : 'Janela'} MF #{tipo_acabamento(params[:madeira])} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
+        extra = params[:modelo] == 2 ? ' guilhotina' : (params[:folhas_correr].to_i > 2 ? " #{params[:folhas_correr]} folhas" : '')
+        extra += ' com persiana' if params[:persiana] == 1
+        "#{params[:balcao] == 1 ? 'Porta-balcão' : 'Janela'} MF #{tipo_acabamento(params[:madeira])}#{extra} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
       end
 
       # "madeira" ou "alumínio" — para o nome da definição.
@@ -200,6 +202,12 @@ module MF
         end
 
         montar_venezianas(ents, plano[:venezianas], model, madeira, ferragem) if plano[:venezianas]
+        return unless plano[:persiana]
+
+        # Persiana integrada (acabamento de alumínio): mesmas peças e
+        # materiais da janela de alumínio, na cor do acabamento.
+        mats = JanelaAluminio::Geometria.materiais(model, plano[:valores][:madeira] == 7 ? 2 : 1)
+        JanelaAluminio::Geometria.colocar_fixas(ents, plano[:persiana], mats, model)
       end
 
       # Guarnição (janela e porta): sempre a madeira/tom da esquadria; o veio

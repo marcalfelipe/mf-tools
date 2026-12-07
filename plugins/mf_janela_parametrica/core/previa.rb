@@ -95,6 +95,8 @@ module MF
           end
         end
 
+        formas.concat(formas_persiana(plano[:persiana], madeira)) if plano[:persiana]
+
         if (venez = plano[:venezianas])
           folha = venez[:folha]
           pal = folha[:palheta]
@@ -134,7 +136,7 @@ module MF
           end
         end
         { produto: 'janela', formas: formas, largura: v[:largura], altura: v[:altura],
-          ordem: ['Moldura', 'Guarnição', 'Caixa', meio ? 'Folhas de vidro' : 'Folhas de correr', 'Venezianas'] }
+          ordem: ['Moldura', 'Guarnição', 'Caixa', meio ? 'Folhas de vidro' : 'Folhas de correr', 'Persiana', 'Venezianas'] }
       end
 
       # Pantográfica: o desenho da janela (caixa, guarnição, moldura,

@@ -20,9 +20,11 @@ module MF
         PADRAO = {
           largura: 120.0, altura: 100.0, profundidade: 15.0,
           modelo: 1, cor: 1, persiana: 0, abertura_persiana: 50.0,
-          abertura: 0.0, arremate: 1, peitoril: 0
+          abertura: 0.0, arremate: 1, peitoril: 0, folhas: 2
         }.freeze
-        INTEIRAS = %i[modelo cor persiana arremate peitoril].freeze
+        INTEIRAS = %i[modelo cor persiana arremate peitoril folhas].freeze
+        FOLHAS = [2, 8].freeze
+        FOLGA_ENCONTRO = 0.2 # entre as duas pilhas (par >= 4), no meio
 
         MODELOS = { 1 => 'Correr 2 folhas', 2 => 'Guilhotina' }.freeze
         # cor => [nome, material, rgb] (os mesmos da portinhola / alumínio 3 folhas).
@@ -36,7 +38,8 @@ module MF
         SOLEIRA = 2.5        # marco de baixo (com os trilhos)
         TOPO = 2.5           # marco de cima
         ESP_FOLHA = 3.0
-        TRILHOS = { interno: -2.2, externo: -6.6 }.freeze # centro de cada folha (y)
+        TRILHOS = { interno: -2.2, externo: -6.6 }.freeze # centro de cada folha (y), 2 trilhos
+        PASSO_TRILHO = 4.4   # mais trilhos: o marco fica 4,4 cm mais fundo por trilho
         PERFIL = 3.5         # moldura da folha
         TRANSPASSE = 4.1     # moldura + baguete
         FOLGA = 0.25
@@ -45,7 +48,7 @@ module MF
         ARREMATE = { larg: 4.0, esp: 1.0 }.freeze
         PEITORIL = { esp: 2.0, pingadeira: 2.0 }.freeze
 
-        LIMITES = { largura: [30.0, 400.0], altura: [30.0, 300.0], abertura: [0.0, 100.0], abertura_persiana: [0.0, 100.0] }.freeze
+        LIMITES = { largura: [30.0, 800.0], altura: [30.0, 300.0], abertura: [0.0, 100.0], abertura_persiana: [0.0, 100.0] }.freeze
 
         def self.normalizar(entrada)
           p = PADRAO.merge(entrada.select { |k, v| PADRAO.key?(k) && !v.nil? })
@@ -58,14 +61,35 @@ module MF
           p[:modelo] = MODELOS.key?(p[:modelo]) ? p[:modelo] : 1
           p[:cor] = CORES.key?(p[:cor]) ? p[:cor] : 1
           %i[persiana arremate peitoril].each { |k| p[k] = p[k] == 1 ? 1 : 0 }
-          p[:persiana] = 0 if p[:modelo] == 2 # guilhotina não leva persiana
+          p[:folhas] = p[:folhas].clamp(*FOLHAS)
+          if p[:modelo] == 2 # guilhotina: 2 folhas, sem persiana
+            p[:persiana] = 0
+            p[:folhas] = 2
+          end
           p
         end
 
         # Só o marco precisa caber; a persiana (15,8 cm a partir da face
         # interna) pode ficar saliente para fora numa parede mais fina.
-        def self.minimo_profundidade(_v)
-          MARCO_PROF.ceil
+        def self.minimo_profundidade(v)
+          marco_prof(v).ceil
+        end
+
+        # Mesmo arranjo das outras de correr: ímpar (e 2) = uma pilha; par
+        # a partir de 4 = duas pilhas espelhadas, fixas nas pontas.
+        def self.arranjo(n)
+          n = n.to_i
+          pilhas = n.even? && n >= 4 ? 2 : 1
+          { pilhas: pilhas, por_pilha: n / pilhas, trilhos: n / pilhas }
+        end
+
+        def self.trilhos(v)
+          v[:modelo] == 2 ? 2 : arranjo(v[:folhas])[:trilhos]
+        end
+
+        # Fundo do marco: 8,8 com 2 trilhos (bloco de referência), +4,4 por trilho.
+        def self.marco_prof(v)
+          MARCO_PROF + (trilhos(v) - 2) * PASSO_TRILHO
         end
 
         def self.validar(v)
@@ -93,7 +117,8 @@ module MF
           z0 = v[:peitoril] == 1 ? PEITORIL[:esp] : 0.0
           com_persiana = v[:persiana] == 1
           zt = com_persiana ? h - PI_::CAIXA_ALT : h # topo do marco (sob a caixa)
-          ym = [-MARCO_PROF, 0.0]
+          mp = marco_prof(v)
+          ym = [-mp, 0.0]
           fixas = {}
           fixas['Marco soleira'] = [caixa([0, l], ym, [z0, z0 + SOLEIRA]), :cor]
           fixas['Marco cabeceira'] = [caixa([0, l], ym, [zt - TOPO, zt]), :cor]
@@ -102,7 +127,7 @@ module MF
 
           if v[:peitoril] == 1
             # O peitoril vai até a face de fora (ou até a persiana, se ela sair da parede) + pingadeira.
-            fora = com_persiana ? [p, MARCO_PROF + PI_.profundidade_externa].max : p
+            fora = com_persiana ? [p, mp + PI_.profundidade_externa].max : p
             fixas['Peitoril'] = [caixa([0, l], [-fora - PEITORIL[:pingadeira], 0], [0, z0], 0.0), :pedra]
           end
           if v[:arremate] == 1
@@ -115,7 +140,7 @@ module MF
           end
           persiana = nil
           if com_persiana
-            persiana = PI_.planejar(l: l, h: h, z0: z0, y_marco_ext: -MARCO_PROF, abertura: v[:abertura_persiana])
+            persiana = PI_.planejar(l: l, h: h, z0: z0, y_marco_ext: -mp, abertura: v[:abertura_persiana])
             fixas.merge!(persiana[:pecas])
           end
 
@@ -134,13 +159,43 @@ module MF
 
         # Correr: folha da esquerda (vista de fora) no trilho externo, a da
         # direita no interno; abrir leva a da direita para cima da outra.
+        # Correr com N folhas. 2 folhas: a da esquerda (vista de fora) fica no
+        # trilho de fora e a da direita, no de dentro, corre por cima dela.
+        # Uma pilha: fixa à esquerda no trilho de fora, as móveis em trilhos
+        # cada vez mais para dentro. Duas pilhas (par >= 4): fixas nas pontas,
+        # as do meio abrindo para os lados.
         def self.correr(v, l, m, li, zf0, hi)
-          w = (li + TRANSPASSE) / 2
-          curso = (li - w) * v[:abertura] / 100.0
-          [
-            folha('Folha esquerda', w, hi, [m, y_trilho(:externo), zf0], :direita),
-            folha('Folha direita', w, hi, [l - m - w - curso, y_trilho(:interno), zf0], :esquerda)
-          ]
+          n = v[:folhas]
+          arr = arranjo(n)
+          k = arr[:por_pilha]
+          t = arr[:trilhos]
+          w = if arr[:pilhas] == 1
+                (li + (k - 1) * TRANSPASSE) / k
+              else
+                (li - FOLGA_ENCONTRO + 2 * (k - 1) * TRANSPASSE) / (2 * k)
+              end
+          passo = w - TRANSPASSE
+          a = v[:abertura] / 100.0
+          pos = ->(j) { j * passo * (1 - a) }
+          y = ->(j) { y_trilho_i(t - 1 - j) } # j = 0 (fixa) no trilho de fora
+          if arr[:pilhas] == 1
+            return [folha('Folha esquerda', w, hi, [m, y.(0), zf0], :direita),
+                    folha('Folha direita', w, hi, [m + pos.(1), y.(1), zf0], :esquerda)] if n == 2
+
+            (0...k).map do |j|
+              folha(j.zero? ? 'Folha 1 (fixa)' : "Folha #{j + 1}", w, hi, [m + pos.(j), y.(j), zf0], j.zero? ? nil : :esquerda)
+            end
+          else
+            esq = (0...k).map do |j|
+              lado = j.zero? ? nil : (j == k - 1 ? :direita : :esquerda)
+              [j, folha('', w, hi, [m + pos.(j), y.(j), zf0], lado)]
+            end
+            dir = (k - 1).downto(0).map do |j|
+              lado = j.zero? ? nil : (j == k - 1 ? :esquerda : :direita)
+              [j, folha('', w, hi, [l - m - w - pos.(j), y.(j), zf0], lado)]
+            end
+            (esq + dir).each_with_index.map { |(j, f), i| f.merge(nome: "Folha #{i + 1}#{j.zero? ? ' (fixa)' : ''}") }
+          end
         end
 
         # Guilhotina: folha de cima no trilho externo (fixa), a de baixo no
@@ -156,6 +211,11 @@ module MF
 
         def self.y_trilho(trilho)
           TRILHOS.fetch(trilho) - ESP_FOLHA / 2
+        end
+
+        # Trilho i (0 = o de dentro): y da face de fora da folha.
+        def self.y_trilho_i(i)
+          TRILHOS[:interno] - i * PASSO_TRILHO - ESP_FOLHA / 2
         end
 
         # Folha no próprio referencial: x 0..w, y 0 (face de fora) .. ESP, z 0..hf.

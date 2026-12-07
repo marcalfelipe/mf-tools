@@ -35,8 +35,15 @@ module MF
         # Porta-balcão (1): a mesma janela indo até o piso — sem peitoril de
         # caimento nem pingadeira (embaixo só a soleira lisa) e guarnição /
         # moldura descendo retas até o chão, como na porta.
-        balcao: 0
+        balcao: 0,
+        # Guilhotina (2): folha de cima fixa, a de baixo sobe (só janela).
+        modelo: 1,
+        # Persiana integrada (só com acabamento de alumínio, na de correr):
+        # caixa do rolo dentro da caixaria, guias no lugar das venezianas.
+        persiana: 0, abertura_persiana: 50.0
       }.freeze
+
+      FOLHAS_CORRER = [2, 8].freeze # mínimo / máximo de folhas de correr
 
       # Medidas padrão da porta-balcão (o resto é o padrão da janela).
       PADRAO_BALCAO = { largura: 150.0, altura: 215.0, balcao: 1 }.freeze
@@ -55,7 +62,8 @@ module MF
         4 => ['Lâmina natural', nil],
         5 => ['Alumínio branco', [236, 237, 235], :solido],
         # Textura própria (texturas/<arquivo>, lado em cm); rgb = cor média.
-        6 => ['Madeira marrom', [145, 122, 102], ['madeira_marrom.jpg', 30.0]]
+        6 => ['Madeira marrom', [145, 122, 102], ['madeira_marrom.jpg', 30.0]],
+        7 => ['Alumínio preto', [38, 38, 42], :solido]
       }.freeze
 
       # Opções oferecidas nas listas: alumínio pintado (:solido) saiu — janela
@@ -63,7 +71,12 @@ module MF
       # tom 5 continua em TONS_MADEIRA para as esquadrias já desenhadas com ele.
       TONS_LISTA = TONS_MADEIRA.reject { |_, (_, _, tipo)| tipo == :solido }.freeze
 
-      INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira balcao].freeze
+      INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira balcao modelo persiana].freeze
+
+      # Acabamento de alumínio (cor lisa): não leva veneziana; pode ter persiana.
+      def self.aluminio?(tom)
+        TONS_MADEIRA.fetch(tom.to_i, [])[2] == :solido
+      end
 
       CONSTANTES = {
         folga: 0.5, folga_inf_venez: 0.5, folga_sup_venez: 0.5,
@@ -171,8 +184,9 @@ module MF
         end
         INTEIROS.each { |k| valores[k] = valores[k].round }
         v = base.merge(folga_central: folga_central).merge(valores)
-        v[:venezianas] = params[:venezianas]
-        v[:madeira] = params[:madeira]
+        # Os inteiros voltam a ser inteiros (a base do Dentaku é toda em float).
+        %i[venezianas madeira folhas_correr modelo persiana].each { |k| v[k] = params[k] }
+        ajustar_correr!(v)
         validar(v)
         { valores: v, **montar(calc, v) }
       end
@@ -187,13 +201,84 @@ module MF
 
           case k
           when :venezianas then [k, numero.round == 1 ? 1 : 0]
-          when :folhas_correr then [k, numero.round == 4 ? 4 : 2]
-          when :pingadeira, :balcao then [k, numero.round.zero? ? 0 : 1]
+          when :folhas_correr then [k, numero.round.clamp(*FOLHAS_CORRER)]
+          when :pingadeira, :balcao, :persiana then [k, numero.round.zero? ? 0 : 1]
+          when :modelo then [k, numero.round == 2 ? 2 : 1]
           when :moldura then [k, ACABAMENTOS_MOLDURA.key?(numero.round) ? numero.round : PADRAO[:moldura]]
           when :madeira then [k, TONS_MADEIRA.key?(numero.round) ? numero.round : PADRAO[:madeira]]
           else [k, numero]
           end
+        end.then { |p| regras(p) }
+      end
+
+      # Combinações que não existem: alumínio não leva veneziana; madeira não
+      # leva persiana; guilhotina = 2 folhas, sem persiana; porta-balcão não
+      # é guilhotina.
+      def self.regras(p)
+        p[:modelo] = 1 if p[:balcao] == 1
+        p[:venezianas] = 0 if aluminio?(p[:madeira])
+        p[:persiana] = 0 unless aluminio?(p[:madeira])
+        if p[:modelo] == 2
+          p[:folhas_correr] = 2
+          p[:persiana] = 0
         end
+        p
+      end
+
+      # Folhas de correr: número ímpar (e 2) = uma pilha (a fixa no trilho de
+      # dentro, as móveis correndo por cima dela); par a partir de 4 = duas
+      # pilhas espelhadas (fixas nas pontas, no trilho de fora; as do meio
+      # abrem para os lados). Um trilho por folha da pilha.
+      def self.arranjo_correr(n)
+        n = n.to_i
+        pilhas = n.even? && n >= 4 ? 2 : 1
+        { pilhas: pilhas, por_pilha: n / pilhas, trilhos: n / pilhas }
+      end
+
+      # Recalcula as folhas de correr para N folhas, guilhotina e persiana
+      # (com 2 ou 4 folhas de correr e sem persiana, dá exatamente o que o
+      # sistema do Dentaku já dava).
+      def self.ajustar_correr!(v)
+        mc = v[:moldura_correr]
+        caixa = v[:persiana] == 1 ? PersianaIntegrada::CAIXA_ALT : 0.0
+        util = v[:vao_altura] - v[:folga_inf_correr] - caixa
+        v[:caixa_persiana] = caixa
+        if v[:modelo] == 2
+          v[:trilhos_correr] = 2
+          v[:correr_largura] = v[:vao_largura]
+          v[:correr_altura] = (util + mc) / 2
+          v[:correr_desloc] = v[:abertura_correr] / 100.0 * (util - v[:correr_altura])
+        else
+          arr = arranjo_correr(v[:folhas_correr])
+          k = arr[:por_pilha]
+          v[:trilhos_correr] = arr[:trilhos]
+          v[:correr_largura] =
+            if arr[:pilhas] == 1
+              (v[:vao_largura] + (k - 1) * mc) / k
+            else
+              (v[:vao_largura] - v[:folga_encontro] + 2 * (k - 1) * mc) / (2 * k)
+            end
+          v[:correr_altura] = util
+          v[:correr_desloc] = v[:abertura_correr] / 100.0 * (v[:correr_largura] - mc)
+        end
+        # Trilhos: o 0 é o de dentro; o último, o de fora.
+        t = v[:trilhos_correr]
+        y1 = ->(i) { -v[:recuo_interno] - i * (v[:esp_correr] + v[:entre_trilhos]) }
+        v[:correr_int_y1] = y1.(0)
+        v[:correr_int_y0] = y1.(0) - v[:esp_correr]
+        v[:correr_ext_y1] = y1.(t - 1)
+        v[:correr_ext_y0] = y1.(t - 1) - v[:esp_correr]
+        v
+      end
+
+      # Face externa do que fica por fora das folhas de correr (trilho de fora).
+      def self.frente_trilho(v)
+        v[:correr_ext_y0] - v[:trilho]
+      end
+
+      # Persiana: faixa das guias logo à frente do trilho de fora.
+      def self.y_persiana(v)
+        frente_trilho(v) - v[:folga]
       end
 
       # Quanto a ponta livre da folha interna avança em direção ao centro
@@ -259,14 +344,18 @@ module MF
           erro.('As palhetas não cabem na espessura da veneziana.') unless v[:palheta_prof] <= v[:esp_venez]
           frente_trilho = v[:correr_ext_y0] - v[:trilho]
           erro.("Profundidade pequena demais para venezianas + folhas de correr (mínimo #{minimo_profundidade(v).round(2)} cm).") unless v[:venez_y1] + 2 * v[:dob_raio] + v[:folga] <= frente_trilho
+        elsif v[:persiana] == 1
+          minimo = -(y_persiana(v) - PersianaIntegrada.profundidade_externa)
+          erro.("Profundidade pequena demais para a persiana + #{v[:trilhos_correr]} trilhos (mínimo #{num(minimo.ceil)} cm).") unless minimo <= v[:profundidade] + 1e-9
         else
-          erro.('Profundidade menor que os trilhos das folhas de correr.') unless v[:correr_ext_y0] - v[:trilho] >= -v[:profundidade]
+          erro.("Profundidade menor que os #{v[:trilhos_correr]} trilhos das folhas de correr (mínimo #{num((-frente_trilho(v)).ceil)} cm).") unless frente_trilho(v) >= -v[:profundidade]
         end
       end
 
       def self.minimo_profundidade(v)
+        t = v[:trilhos_correr] || 2
         v[:recuo_venez] + v[:esp_venez] + 2 * v[:dob_raio] + v[:folga] + v[:trilho] +
-          2 * v[:esp_correr] + v[:entre_trilhos] + v[:recuo_interno]
+          t * v[:esp_correr] + (t - 1) * v[:entre_trilhos] + v[:recuo_interno]
       end
 
       def self.ind(calc, v, nome, indices)
@@ -286,7 +375,12 @@ module MF
         # caimento só existe entre os montantes; sob eles o peitoril fica
         # plano, pra que continuem apoiados sem fresta.
         # Nunca passa da face externa; com menos de 1 cm sobrando, sem caimento.
-        y_caimento = [(v[:venezianas] == 1 ? v[:venez_y0] - 2 * v[:dob_raio] : v[:correr_ext_y0] - v[:trilho]) - v[:folga], -p].max
+        frente =
+          if v[:venezianas] == 1 then v[:venez_y0] - 2 * v[:dob_raio]
+          elsif v[:persiana] == 1 then y_persiana(v) - PersianaIntegrada.profundidade_externa
+          else frente_trilho(v)
+          end
+        y_caimento = [frente - v[:folga], -p].max
         queda = [1.0, 0.4 * e].min
         caixaria = {}
         # O peitoril é uma peça só (dividida aqui por causa do caimento): sem
@@ -332,15 +426,21 @@ module MF
         caixaria['Montante direito'] = caixa([l - e, l], [-p, 0], [e, h - e])
 
         t = v[:trilho]; ta = v[:trilho_alt]
-        trilhos_y = {
-          'externo' => [v[:correr_ext_y0] - t, v[:correr_ext_y0]],
-          'central' => [v[:correr_ext_y1], v[:correr_int_y0]],
-          'interno' => [v[:correr_int_y1], v[:correr_int_y1] + t]
-        }
+        nt = v[:trilhos_correr]
+        # y das folhas no trilho i (0 = o de dentro).
+        y1_trilho = ->(i) { -v[:recuo_interno] - i * (v[:esp_correr] + v[:entre_trilhos]) }
+        y0_trilho = ->(i) { y1_trilho.(i) - v[:esp_correr] }
+        # Guias: uma por fora do último trilho, uma entre cada dois, uma por dentro.
+        trilhos_y = { 'externo' => [y0_trilho.(nt - 1) - t, y0_trilho.(nt - 1)] }
+        (nt - 2).downto(0) do |i|
+          trilhos_y[nt == 2 ? 'central' : "central #{i + 1}"] = [y1_trilho.(i + 1), y0_trilho.(i)]
+        end
+        trilhos_y['interno'] = [v[:correr_int_y1], v[:correr_int_y1] + t]
+        topo = h - e - v[:caixa_persiana] # sob a caixa da persiana, se houver
         trilhos = {}
         trilhos_y.each do |nome, y|
           trilhos["Trilho inferior #{nome}"] = caixa([e, l - e], y, [e, e + ta])
-          trilhos["Trilho superior #{nome}"] = caixa([e, l - e], y, [h - e - ta, h - e])
+          trilhos["Trilho superior #{nome}"] = caixa([e, l - e], y, [topo - ta, topo])
         end
 
         ws = v[:correr_largura]; hc = v[:correr_altura]; mc = v[:moldura_correr]; ec = v[:esp_correr]
@@ -375,24 +475,56 @@ module MF
           },
           instancias: {}
         }
-        yi = v[:correr_int_y0]; ye = v[:correr_ext_y0]; zc = v[:correr_z0]; d = v[:correr_desloc]
-        folha = ->(x, y, extras = {}) { { origem: [x, y, zc], extras: extras } }
-        if v[:folhas_correr] == 4
-          # Pontas fixas no trilho externo; centrais no interno, encontrando-
-          # se no meio (conchas lado a lado, na face de dentro) e abrindo cada
-          # uma para o seu lado, por cima da vizinha.
-          fe = v[:folga_encontro]
+        zc = v[:correr_z0]; d = v[:correr_desloc]
+        folha = ->(x, y, extras = {}, z = zc) { { origem: [x, y, z], extras: extras } }
+        n = v[:folhas_correr]
+        arr = arranjo_correr(n)
+        k = arr[:por_pilha]
+        passo = ws - mc
+        a = v[:abertura_correr] / 100.0
+        if v[:modelo] == 2
+          # Guilhotina: a de cima fixa no trilho de fora; a de baixo, no de
+          # dentro, sobe por trás dela. Concha na travessa de cima da de baixo.
+          util = hc * 2 - mc
+          concha_cima = caixa([ws / 2 - 6, ws / 2 + 6], [ec, ec + v[:concha_esp]], [hc - mc / 2 - 1, hc - mc / 2 + 1])
           correr[:instancias] = {
-            'Folha de correr 1 (fixa)' => folha.(e, ye),
-            'Folha de correr 2' => folha.(e + ws - mc - d, yi, 'Concha' => concha.(ws - mc / 2)),
-            'Folha de correr 3' => folha.(e + 2 * ws - mc + fe + d, yi, 'Concha' => concha.(mc / 2)),
-            'Folha de correr 4 (fixa)' => folha.(l - e - ws, ye)
+            'Folha de cima (fixa)' => folha.(e, y0_trilho.(1), {}, zc + util - hc),
+            'Folha de baixo' => folha.(e, y0_trilho.(0), { 'Concha' => concha_cima }, zc + d)
+          }
+        elsif arr[:pilhas] == 2
+          # Par (4, 6, 8): pontas fixas no trilho de fora; as do meio nos de
+          # dentro, abrindo cada uma para o seu lado, por cima da vizinha. As
+          # duas do centro se encontram no meio (conchas lado a lado).
+          pos = ->(j) { j * passo * (1 - a) }
+          lista = []
+          k.times do |j|
+            trilho = nt - 1 - j
+            concha_j = j.zero? ? {} : { 'Concha' => concha.(j == k - 1 ? ws - mc / 2 : mc / 2) }
+            lista << [j, folha.(e + pos.(j), y0_trilho.(trilho), concha_j)]
+          end
+          (k - 1).downto(0) do |j|
+            trilho = nt - 1 - j
+            concha_j = j.zero? ? {} : { 'Concha' => concha.(j == k - 1 ? mc / 2 : ws - mc / 2) }
+            lista << [j, folha.(l - e - ws - pos.(j), y0_trilho.(trilho), concha_j)]
+          end
+          lista.each_with_index do |(j, spec), i|
+            correr[:instancias]["Folha de correr #{i + 1}#{j.zero? ? ' (fixa)' : ''}"] = spec
+          end
+        elsif n == 2
+          # 2 folhas: as duas com concha; a de fora corre por cima da de dentro.
+          correr[:instancias] = {
+            'Folha de correr externa' => folha.(e + d, y0_trilho.(1), 'Concha' => concha.(ws - mc / 2)),
+            'Folha de correr interna' => folha.(l - e - ws, y0_trilho.(0), 'Concha' => concha.(mc / 2))
           }
         else
-          correr[:instancias] = {
-            'Folha de correr externa' => folha.(e + d, ye, 'Concha' => concha.(ws - mc / 2)),
-            'Folha de correr interna' => folha.(l - e - ws, yi, 'Concha' => concha.(mc / 2))
-          }
+          # Ímpar (3, 5, 7): fixa à direita (vista de fora) no trilho de
+          # dentro; as móveis em trilhos cada vez mais para fora, correndo até
+          # ficar sobre a fixa. Concha no montante do lado da fixa.
+          k.times do |j|
+            x = l - e - ws - j * passo * (1 - a)
+            extras = j.zero? ? {} : { 'Concha' => concha.(ws - mc / 2) }
+            correr[:instancias]["Folha de correr #{n - j}#{j.zero? ? ' (fixa)' : ''}"] = folha.(x, y0_trilho.(j), extras)
+          end
         end
 
         resultado = {
@@ -402,6 +534,13 @@ module MF
           molduras: v[:moldura].zero? ? {} : molduras(l, h, v[:guarnicao].zero? ? 0.0 : v[:guarnicao_larg], v[:moldura_larg],
                                                       [-p - v[:moldura_esp], -p], 'externa', base: !balcao)
         }
+        if v[:persiana] == 1
+          # Persiana integrada (alumínio) dentro da caixaria: guias à frente
+          # do trilho de fora, caixa do rolo sob a cabeceira (rente à face de
+          # dentro), fita por dentro.
+          resultado[:persiana] = PersianaIntegrada.planejar(l: l - e, x0: e, h: h - e, z0: e, y_marco_ext: y_persiana(v),
+                                                            abertura: v[:abertura_persiana], tampa: 0.0)[:pecas]
+        end
         if v[:venezianas] == 1
           # Batentes nas laterais, atrás das venezianas, onde elas encostam
           # ao fechar — com 1,5 mm de folga: sem ela, o certificado de

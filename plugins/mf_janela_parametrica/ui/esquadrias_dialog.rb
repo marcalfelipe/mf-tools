@@ -10,9 +10,15 @@ module MF
   module JanelaParametrica
     module EsquadriasDialog
       # Na janela, "venezianas" e "folhas de correr" viram o seletor de modelo.
-      OCULTOS_JANELA = %i[venezianas folhas_correr balcao].freeze
+      OCULTOS_JANELA = %i[balcao].freeze
       # Porta-balcão = janela com balcao = 1 (sem pingadeira: não tem peitoril).
-      OCULTOS_BALCAO = %i[venezianas folhas_correr balcao pingadeira].freeze
+      OCULTOS_BALCAO = %i[balcao pingadeira modelo].freeze
+
+      # Janela / porta-balcão de correr: com acabamento de alumínio, a linha
+      # escolhe a geometria — 1 = espessa (caixaria da parede inteira, como a
+      # de madeira), 2 = simples (perfil fino do alumínio comum).
+      CAMPO_LINHA = { linha: ['Linha', 'Linha do alumínio', :lista, '&Espessa (parede inteira)=1&Simples (perfil fino)=2&'] }.freeze
+      LINHA_SIMPLES = 2
       # Porta interna: um modelo só de folha (lisa, maçaneta, sem moldura).
       OCULTOS_INTERNA = %i[interna modelo puxador moldura moldura_larg].freeze
 
@@ -160,10 +166,17 @@ module MF
           elsif params[:balcao] == 1 then 'balcao'
           else 'janela'
           end
-        if %w[janela balcao].include?(nome)
-          venez = params[:venezianas] == 1
-          quatro = params[:folhas_correr] == 4
-          params = params.merge(modelo_janela: venez ? (quatro ? 2 : 1) : (quatro ? 4 : 3))
+        case nome
+        when 'janela', 'balcao' then params = params.merge(linha: 1)
+        when 'janela_aluminio', 'aluminio3'
+          # Linha simples: mostrada na aba da janela / porta-balcão de correr.
+          params = {
+            largura: params[:largura], altura: params[:altura], profundidade: params[:profundidade],
+            madeira: params[:cor] == 2 ? 7 : 5, linha: LINHA_SIMPLES, folhas_correr: params[:folhas],
+            persiana: params[:persiana], abertura_persiana: params[:abertura_persiana], abertura_correr: params[:abertura],
+            modelo: params[:modelo] || 1
+          }
+          nome = nome == 'aluminio3' ? 'balcao' : 'janela'
         end
         { produto: nome, params: params, nome: inst.definition.name }
       end
@@ -181,6 +194,22 @@ module MF
         rescue StandardError => e
           dialog.execute_script("mostrarErro(#{"Conta-gotas: #{e.message}".to_json});")
         end)
+      end
+
+      def self.trocar_produto(geometria, params)
+        antiga = @edicao
+        model = antiga.model
+        # criar já é uma operação; apagar a antiga vai grudado nela
+        # (transparente): um Ctrl+Z desfaz a troca inteira.
+        nova = geometria.criar(antiga.parent.entities, antiga.transformation, params)
+        model.start_operation('Trocar esquadria MF', true, false, true)
+        nova.layer = antiga.layer
+        antiga.erase!
+        model.commit_operation
+        @edicao = nova
+        model.selection.clear
+        model.selection.add(nova)
+        nova
       end
 
       def self.editar(geometria, params)
@@ -263,9 +292,15 @@ module MF
       def self.ao_inserir(dialog, json)
         produto, params = ler_pedido(json)
         geometria, titulo = PRODUTOS.fetch(produto)
-        if JSON.parse(json)['editar'] && @edicao&.valid? && Ajuste.produto_de(@edicao) == geometria
+        editar_pedido = JSON.parse(json)['editar'] && @edicao&.valid?
+        if editar_pedido && Ajuste.produto_de(@edicao) == geometria
           inst = editar(geometria, params)
           dialog.execute_script("mostrarStatus(#{"#{titulo.split.first} atualizada (#{inst.definition.name}).".to_json});")
+        elsif editar_pedido
+          # Trocou a linha do alumínio (simples ↔ espessa): outra geometria —
+          # troca a peça no mesmo lugar, num desfazer só.
+          inst = trocar_produto(geometria, params)
+          dialog.execute_script("mostrarStatus(#{"#{titulo.split.first} trocada (#{inst.definition.name}).".to_json});")
         elsif @vao && @vao[:face]
           inserir_no_vao(geometria, params)
           @vao = nil
@@ -275,7 +310,7 @@ module MF
           JanelaParametrica.inserir(geometria, titulo, params)
           dialog.execute_script("mostrarStatus(#{"#{titulo.split.first} inserida — posicione com a ferramenta Mover.".to_json});")
         end
-        lembrar(produto, json)
+        lembrar(JSON.parse(json)['produto'], json)
       rescue ArgumentError => e
         dialog.execute_script("mostrarErro(#{e.message.to_json});")
       rescue StandardError => e
@@ -326,13 +361,32 @@ module MF
         # Porta interna: modelo único (folha lisa, maçaneta, sem moldura) —
         # esses campos nem aparecem no formulário.
         params.merge!(Porta::Formulas::PADRAO_INTERNA.slice(*OCULTOS_INTERNA)) if produto == 'porta_interna'
-        if %w[janela balcao].include?(produto)
-          modelo = Previa::MODELOS_JANELA.fetch(params.delete(:modelo_janela).to_i) { Previa::MODELOS_JANELA[1] }
-          params.merge!(modelo[1])
-          params[:balcao] = produto == 'balcao' ? 1 : 0
-        end
+        produto, params = rotear_correr(produto, params) if %w[janela balcao].include?(produto)
         validos = formulas_de(produto)::PADRAO.keys
         [produto, params.slice(*validos)]
+      end
+
+      # Aba da janela / porta-balcão de correr → produto de verdade: madeira
+      # ou alumínio linha espessa = janela MF (caixaria da parede inteira);
+      # alumínio linha simples = janela de alumínio / porta-balcão de alumínio.
+      def self.rotear_correr(aba, params)
+        linha = (params.delete(:linha) || 1).round
+        # Configuração antiga (modelo 1..4 = veneziana × 2/4 folhas).
+        if (antigo = params.delete(:modelo_janela)) && !params.key?(:venezianas)
+          params.merge!(Previa::MODELOS_JANELA.fetch(antigo.to_i) { Previa::MODELOS_JANELA[1] }[1])
+        end
+        acab = (params[:madeira] || Formulas::PADRAO[:madeira]).round
+        if Formulas.aluminio?(acab) && linha == LINHA_SIMPLES
+          comum = {
+            largura: params[:largura], altura: params[:altura], profundidade: params[:profundidade],
+            cor: acab == 7 ? 2 : 1, folhas: params[:folhas_correr], abertura: params[:abertura_correr],
+            persiana: params[:persiana], abertura_persiana: params[:abertura_persiana]
+          }.compact
+          return ['aluminio3', comum] if aba == 'balcao'
+
+          return ['janela_aluminio', comum.merge(modelo: params[:modelo] || 1, arremate: 1, peitoril: 0)]
+        end
+        [aba, params.merge(balcao: aba == 'balcao' ? 1 : 0)]
       end
 
       def self.campos_para_js(campos, padrao, ocultos = [])
@@ -346,10 +400,10 @@ module MF
 
       # Amostras clicáveis na prévia: { chave => [[id, nome, rgb, textura]] },
       # só para os campos de lista que o produto tem (acabamento, cor, vidro).
-      def self.amostras(campos)
+      def self.amostras(campos, tons = Formulas::TONS_LISTA)
         r = {}
         if campos.key?(:madeira)
-          r[:madeira] = Formulas::TONS_LISTA.map do |id, (nome, rgb, tipo)|
+          r[:madeira] = tons.map do |id, (nome, rgb, tipo)|
             imagem = tipo.is_a?(Array) ? arquivo_url(File.join(Geometria::PASTA_TEXTURAS, tipo[0])) : nil
             [id, nome, rgb || Previa::LAMINA, imagem]
           end
@@ -376,8 +430,7 @@ module MF
           edicao: edicao_para_js,
           janela: {
             titulo: 'Janela',
-            modelos: Previa::MODELOS_JANELA.map { |id, (nome, _)| [id, nome] },
-            campos: campos_para_js(OpcoesComponente::CAMPOS, Formulas::PADRAO, OCULTOS_JANELA)
+            campos: campos_para_js(OpcoesComponente::CAMPOS.merge(CAMPO_LINHA), Formulas::PADRAO.merge(linha: 1), OCULTOS_JANELA)
           },
           porta: {
             titulo: 'Porta',
@@ -389,8 +442,7 @@ module MF
           },
           balcao: {
             titulo: 'Porta-balcão',
-            modelos: Previa::MODELOS_JANELA.map { |id, (nome, _)| [id, nome] },
-            campos: campos_para_js(OpcoesComponente::CAMPOS, Formulas::PADRAO.merge(Formulas::PADRAO_BALCAO), OCULTOS_BALCAO)
+            campos: campos_para_js(OpcoesComponente::CAMPOS.merge(CAMPO_LINHA), Formulas::PADRAO.merge(Formulas::PADRAO_BALCAO).merge(linha: 1), OCULTOS_BALCAO)
           },
           pantografica: {
             titulo: 'Pantográfica',
@@ -419,7 +471,7 @@ module MF
                    porta_interna: Porta::Geometria::CAMPOS, pantografica: Pantografica::Geometria::CAMPOS,
                    aluminio3: Aluminio3::Geometria::CAMPOS, janela_aluminio: JanelaAluminio::Geometria::CAMPOS,
                    banheiro: Banheiro::Geometria::CAMPOS, portinhola: Portinhola::Geometria::CAMPOS }
-        campos.each { |k, c| cfg[k][:amostras] = amostras(c) if cfg[k] }
+        campos.each { |k, c| cfg[k][:amostras] = amostras(c, %i[janela balcao].include?(k) ? Formulas::TONS_MADEIRA : Formulas::TONS_LISTA) if cfg[k] }
         cfg
       end
     end

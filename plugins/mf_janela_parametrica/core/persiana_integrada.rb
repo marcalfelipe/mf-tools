@@ -50,7 +50,9 @@ module MF
       # l: largura total; h: altura total; z0: base (sobre o peitoril, se
       # houver); y_marco_ext: face externa do marco; abertura: 0 = fechada
       # (desce até a base), 100 = recolhida na caixa.
-      def self.planejar(l:, h:, z0:, y_marco_ext:, abertura:)
+      # x0..l: largura ocupada (a janela de madeira passa x0 = caixaria);
+      # tampa: quanto a caixa avança para dentro (0 = rente à face interna).
+      def self.planejar(l:, h:, z0:, y_marco_ext:, abertura:, x0: 0.0, tampa: TAMPA)
         yb1 = y_marco_ext
         yb0 = yb1 - FAIXA
         zt = h - CAIXA_ALT
@@ -61,18 +63,19 @@ module MF
         # como no bloco de referência; corpo + duas tampas laterais.
         yc = yb0 - FUNDO_CAIXA
         r = RAIO_CAIXA
-        corte = [[yc, zt], [TAMPA, zt]] + arco(TAMPA - r, h - r, r, 0, 90, 8) + [[yc, h]]
+        r = [r, tampa - yc - 0.5, CAIXA_ALT - 0.5].min
+        corte = [[yc, zt], [tampa, zt]] + arco(tampa - r, h - r, r, 0, 90, 8) + [[yc, h]]
         t = TAMPA_LATERAL
-        pecas['Caixa da persiana'] = [prisma([t, l - t], corte), :cor]
-        pecas['Caixa da persiana tampa esquerda'] = [prisma([0, t], corte), :cor]
+        pecas['Caixa da persiana'] = [prisma([x0 + t, l - t], corte), :cor]
+        pecas['Caixa da persiana tampa esquerda'] = [prisma([x0, x0 + t], corte), :cor]
         pecas['Caixa da persiana tampa direita'] = [prisma([l - t, l], corte), :cor]
 
         # Guias em U (alma + duas abas, quinas quebradas) com escovinha por
         # dentro das abas; a cortina corre entre as escovinhas.
         ch = CHANFRO_PERFIL
-        { 'esquerda' => [0, 1], 'direita' => [l, -1] }.each do |lado, (x0, s)|
-          alma = [x0, x0 + s * GUIA_ALMA].sort
-          abas = [x0 + s * GUIA_ALMA, x0 + s * GUIA_LARG].sort
+        { 'esquerda' => [x0, 1], 'direita' => [l, -1] }.each do |lado, (xg, s)|
+          alma = [xg, xg + s * GUIA_ALMA].sort
+          abas = [xg + s * GUIA_ALMA, xg + s * GUIA_LARG].sort
           pecas["Guia #{lado}"] = [caixa(alma, [yb0, yb1], [z0, zt], ch), :cor]
           pecas["Guia #{lado} aba de fora"] = [caixa(abas, [yb0, yb0 + ABA], [z0, zt], ch), :cor]
           pecas["Guia #{lado} aba de dentro"] = [caixa(abas, [yb1 - ABA, yb1], [z0, zt], ch), :cor]
@@ -81,7 +84,7 @@ module MF
         end
 
         # Cortina: régua final + lâminas até a caixa (a de cima é cortada).
-        xr = [GUIA_ALMA + 0.25, l - GUIA_ALMA - 0.25]
+        xr = [x0 + GUIA_ALMA + 0.25, l - GUIA_ALMA - 0.25]
         base_min = z0 + FOLGA_BASE
         base_max = zt - REGUA - 0.5
         zb = base_min + abertura.to_f.clamp(0, 100) / 100.0 * (base_max - base_min)

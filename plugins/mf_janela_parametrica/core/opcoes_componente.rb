@@ -30,13 +30,17 @@ module MF
         moldura: ['Moldura', 'Moldura externa', :lista, "&#{Formulas::ACABAMENTOS_MOLDURA.map { |id, nome| "#{nome}=#{id}" }.join('&')}&"],
         moldura_larg: ['MolduraLargura', 'Largura da moldura', :comprimento],
         venezianas: ['Venezianas', 'Venezianas', :lista, '&Sim=1&Não=0&'],
-        folhas_correr: ['FolhasCorrer', 'Folhas de correr', :lista, '&2 folhas=2&4 folhas=4&'],
-        madeira: ['Acabamento', 'Acabamento', :lista, "&#{Formulas::TONS_LISTA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
+        folhas_correr: ['FolhasCorrer', 'Folhas de correr', :lista, "&#{(2..8).map { |n| "#{n} folhas=#{n}" }.join('&')}&"],
+        # Madeiras e alumínio (cor lisa: sem veneziana, pode ter persiana).
+        madeira: ['Acabamento', 'Acabamento', :lista, "&#{Formulas::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
         abertura_esquerda: ['AberturaEsquerda', 'Abertura veneziana esquerda (%)', :numero],
         abertura_direita: ['AberturaDireita', 'Abertura veneziana direita (%)', :numero],
         abertura_correr: ['AberturaCorrer', 'Abertura da folha de correr (%)', :numero],
         # No fim da lista: o prefixo numérico dos campos antigos não muda.
-        balcao: ['Tipo', 'Tipo (porta-balcão vai até o piso)', :lista, '&Janela=0&Porta-balcão=1&']
+        balcao: ['Tipo', 'Tipo (porta-balcão vai até o piso)', :lista, '&Janela=0&Porta-balcão=1&'],
+        modelo: ['Modelo', 'Modelo', :lista, '&Correr=1&Guilhotina=2&'],
+        persiana: ['Persiana', 'Persiana integrada (só alumínio)', :lista, '&Não=0&Sim=1&'],
+        abertura_persiana: ['AberturaPersiana', 'Persiana recolhida (%)', :numero]
       }.freeze
 
       UNIDADES = { comprimento: 'CENTIMETERS', lista: 'STRING', numero: 'FLOAT' }.freeze

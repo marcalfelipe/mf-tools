@@ -237,14 +237,21 @@ module MF
         perto = ->(a, b) { (a - b).abs < 1e-6 }
         erros << 'vão largura' unless perto.(v[:caixaria] * 2 + v[:vao_largura], v[:largura])
         erros << 'vão altura' unless perto.(v[:caixaria] * 2 + v[:vao_altura], v[:altura])
-        soma_correr =
-          if v[:folhas_correr] == 4
-            4 * v[:correr_largura] - 2 * v[:moldura_correr] + v[:folga_encontro]
-          else
-            2 * v[:correr_largura] - v[:moldura_correr]
-          end
-        erros << 'folhas de correr' unless perto.(soma_correr, v[:vao_largura])
-        erros << "contagem de folhas de correr #{plano[:correr][:instancias].size}" unless plano[:correr][:instancias].size == v[:folhas_correr]
+        ws = v[:correr_largura]; mc = v[:moldura_correr]
+        if v[:modelo] == 2
+          # Guilhotina: folhas da largura do vão; as duas alturas, com o
+          # transpasse, fecham a altura útil.
+          util = v[:vao_altura] - v[:folga_inf_correr] - v[:caixa_persiana].to_f
+          erros << 'guilhotina: largura' unless perto.(ws, v[:vao_largura])
+          erros << 'guilhotina: alturas' unless perto.(2 * v[:correr_altura] - mc, util)
+          erros << "contagem de folhas #{plano[:correr][:instancias].size}" unless plano[:correr][:instancias].size == 2
+        else
+          arr = Formulas.arranjo_correr(v[:folhas_correr])
+          k = arr[:por_pilha]
+          soma_correr = arr[:pilhas] * (k * ws - (k - 1) * mc) + (arr[:pilhas] == 2 ? v[:folga_encontro] : 0)
+          erros << 'folhas de correr' unless perto.(soma_correr, v[:vao_largura])
+          erros << "contagem de folhas de correr #{plano[:correr][:instancias].size}" unless plano[:correr][:instancias].size == v[:folhas_correr]
+        end
         if plano[:venezianas]
           erros << 'venezianas = vão' unless perto.(4 * v[:venez_largura] + 4 * v[:folga] + v[:folga_central], v[:vao_largura])
           esq, dir = plano[:venezianas][:lados]

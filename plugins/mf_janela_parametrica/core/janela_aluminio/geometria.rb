@@ -22,12 +22,13 @@ module MF
           abertura_persiana: ['AberturaPersiana', 'Persiana recolhida (%)', :numero],
           abertura: ['Abertura', 'Abertura da folha (%)', :numero],
           arremate: ['Arremate', 'Arremate por dentro', :lista, '&Sim=1&Não=0&'],
-          peitoril: ['Peitoril', 'Peitoril de pedra', :lista, '&Não=0&Sim=1&']
+          peitoril: ['Peitoril', 'Peitoril de pedra', :lista, '&Não=0&Sim=1&'],
+          folhas: ['Folhas', 'Número de folhas de correr (2 a 8)', :numero]
         }.freeze
 
         def self.nome_definicao(params)
           cor = params[:cor] == 2 ? 'preto' : 'branco'
-          modelo = params[:modelo] == 2 ? 'guilhotina' : 'correr'
+          modelo = params[:modelo] == 2 ? 'guilhotina' : (params[:folhas].to_i > 2 ? "correr #{params[:folhas]} folhas" : 'correr')
           persiana = params[:persiana] == 1 ? ' com persiana' : ''
           "Janela alumínio #{cor} #{modelo}#{persiana} #{Formulas.num(params[:largura])}x#{Formulas.num(params[:altura])} cm"
         end

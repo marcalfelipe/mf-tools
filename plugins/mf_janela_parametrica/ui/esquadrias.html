@@ -192,16 +192,14 @@
   <div class="segmentos" id="janelas">
     <button type="button" data-produto="janela" class="ativo">Comum (correr)</button>
     <button type="button" data-produto="banheiro">Banheiro (maxim-ar)</button>
-    <button type="button" data-produto="janela_aluminio">Alumínio</button>
   </div>
   <div class="segmentos" id="portas">
     <button type="button" data-produto="porta" class="ativo">Externa</button>
     <button type="button" data-produto="porta_interna">Interna</button>
   </div>
   <div class="segmentos" id="balcoes">
-    <button type="button" data-produto="balcao" class="ativo">Madeira de correr</button>
+    <button type="button" data-produto="balcao" class="ativo">De correr</button>
     <button type="button" data-produto="pantografica">Pantográfica</button>
-    <button type="button" data-produto="aluminio3">Alumínio</button>
   </div>
 </div>
 <main>
@@ -254,11 +252,11 @@
   let ultimo = null;
   const valores = { janela: {}, banheiro: {}, janela_aluminio: {}, balcao: {}, pantografica: {}, aluminio3: {}, porta: {}, porta_interna: {}, portinhola: {} };
   const PRODUTOS = ['janela', 'banheiro', 'janela_aluminio', 'balcao', 'pantografica', 'aluminio3', 'porta', 'porta_interna', 'portinhola'];
-  const JANELAS = ['janela', 'banheiro', 'janela_aluminio'];
+  const JANELAS = ['janela', 'banheiro'];
   const PORTAS = ['porta', 'porta_interna'];
   const ehPorta = () => PORTAS.includes(produto);
   let ultimaPorta = 'porta';
-  const BALCOES = ['balcao', 'pantografica', 'aluminio3'];
+  const BALCOES = ['balcao', 'pantografica'];
   let ultimoJanela = 'janela';
   let ultimoBalcao = 'balcao';
 
@@ -288,8 +286,6 @@
     for (const p of PRODUTOS) {
       for (const c of cfg[p].campos) valores[p][c.chave] = c.padrao;
     }
-    valores.janela.modelo_janela = 1;
-    valores.balcao.modelo_janela = 1;
     restaurarUltimos(cfg);
     marcarProduto();
     definirVao(cfg.vao, false);
@@ -304,13 +300,15 @@
     for (const [p, guardado] of Object.entries(cfg.ultimos || {})) {
       if (!valores[p]) continue;
       for (const [k, v] of Object.entries(guardado)) {
-        const c = k === 'modelo_janela' ? { opcoes: cfg[p].modelos } : cfg[p].campos.find(x => x.chave === k);
+        const c = cfg[p].campos.find(x => x.chave === k);
         if (!c) continue;
         if (c.opcoes && !c.opcoes.some(o => o[0] === Number(v))) continue;
         valores[p][k] = v;
       }
     }
-    if (cfg.ultima_aba && PRODUTOS.includes(cfg.ultima_aba)) produto = cfg.ultima_aba;
+    // As abas de alumínio separadas saíram: voltam para a janela / porta-balcão de correr.
+    const aba = { janela_aluminio: 'janela', aluminio3: 'balcao' }[cfg.ultima_aba] || cfg.ultima_aba;
+    if (aba && PRODUTOS.includes(aba)) produto = aba;
   }
 
   // --- Editar uma esquadria já inserida ----------------------------------
@@ -399,7 +397,22 @@
   }
 
   // Campos que dependem de outro: guilhotina não leva persiana.
+  // Acabamento de alumínio (cor lisa) na janela / porta-balcão de correr.
+  const ALUMINIOS = [5, 7];
+  function ehAluminio(v) { return ALUMINIOS.includes(Number(v.madeira)); }
+
   function campoEscondido(chave) {
+    if (COM_MODELO.includes(produto)) {
+      const v = valores[produto];
+      const alu = ehAluminio(v), simples = alu && Number(v.linha) === 2, guilhotina = Number(v.modelo) === 2;
+      if (alu && ['venezianas', 'abertura_esquerda', 'abertura_direita'].includes(chave)) return true;
+      if (!alu && ['linha', 'persiana', 'abertura_persiana'].includes(chave)) return true;
+      if (!alu && Number(v.venezianas) === 0 && ['abertura_esquerda', 'abertura_direita'].includes(chave)) return true;
+      if (alu && Number(v.persiana) !== 1 && chave === 'abertura_persiana') return true;
+      if (simples && ['guarnicao_larg', 'pingadeira', 'moldura', 'moldura_larg'].includes(chave)) return true;
+      if (guilhotina && ['folhas_correr', 'persiana', 'abertura_persiana'].includes(chave)) return true;
+      return false;
+    }
     if (produto === 'janela_aluminio' && Number(valores.janela_aluminio.modelo) === 2 &&
         ['persiana', 'abertura_persiana'].includes(chave)) return true;
     // Alumínio com número par de folhas (4+): fixas nas duas pontas — sem "lado da fixa".
@@ -410,9 +423,6 @@
   function montarFormulario() {
     const cfg = config[produto];
     let html = blocoVao();
-    if (COM_MODELO.includes(produto)) {
-      html += campoHtml({ chave: 'modelo_janela', rotulo: produto === 'balcao' ? 'Modelo da porta-balcão' : 'Modelo da janela', opcoes: cfg.modelos });
-    }
     html += cfg.campos.filter(c => !campoEscondido(c.chave)).map(campoHtml).join('');
     const form = document.getElementById('formulario');
     form.innerHTML = html;
@@ -462,6 +472,19 @@
   function opcoesRapidas() {
     const v = valores[produto];
     if (COM_MODELO.includes(produto)) {
+      const alu = ehAluminio(v), guilhotina = Number(v.modelo) === 2;
+      const ops = [];
+      if (produto === 'janela') ops.push(['Modelo', 'modelo', [[1, 'Correr'], [2, 'Guilhotina']], Number(v.modelo) || 1]);
+      if (!guilhotina) ops.push(['Folhas', 'folhas_correr', [[2, '2'], [3, '3'], [4, '4']], Number(v.folhas_correr), true]);
+      if (alu) {
+        ops.push(['Linha', 'linha', [[2, 'Simples'], [1, 'Espessa']], Number(v.linha) || 1]);
+        if (!guilhotina) ops.push(['Persiana', 'persiana', [[1, 'Com'], [0, 'Sem']], Number(v.persiana)]);
+      } else {
+        ops.push(['Veneziana', 'venezianas', [[1, 'Com'], [0, 'Sem']], Number(v.venezianas)]);
+      }
+      return ops;
+    }
+    if (false) {
       const m = Number(v.modelo_janela);
       return [['Folhas de correr', 'folhas', [[2, '2'], [4, '4']], [2, 4].includes(m) ? 4 : 2],
               ['Veneziana', 'veneziana', [[1, 'Com'], [0, 'Sem']], [1, 2].includes(m) ? 1 : 0]];
@@ -508,13 +531,7 @@
     const b = ev.target.closest('button[data-chave]');
     if (!b) return;
     const chave = b.dataset.chave, val = Number(b.dataset.valor), v = valores[produto];
-    if (chave === 'veneziana') {
-      const quatro = [2, 4].includes(Number(v.modelo_janela));
-      v.modelo_janela = val ? (quatro ? 2 : 1) : (quatro ? 4 : 3);
-    } else if (chave === 'folhas' && COM_MODELO.includes(produto)) {
-      const venez = [1, 2].includes(Number(v.modelo_janela));
-      v.modelo_janela = venez ? (val === 4 ? 2 : 1) : (val === 4 ? 4 : 3);
-    } else if (chave === 'puxador_lado') {
+    if (chave === 'puxador_lado') {
       v.dobradica = val; // 2 = dobradiça à direita → puxador à esquerda
     } else {
       v[chave] = val;
@@ -529,7 +546,7 @@
   // Mesmo produto: tudo, menos medidas e aberturas. Produto diferente: só o
   // que os dois têm em comum (acabamento, cor, guarnição, moldura…).
   const COMUNS = ['madeira', 'cor', 'vidro', 'guarnicao_larg', 'moldura', 'moldura_larg', 'pingadeira',
-                  'persiana', 'arremate', 'peitoril', 'puxador'];
+                  'persiana', 'arremate', 'peitoril', 'puxador', 'linha', 'folhas_correr', 'venezianas'];
   const NUNCA = ['largura', 'altura', 'profundidade'];
 
   function aplicarReferencia(d) {
@@ -540,7 +557,7 @@
     for (const [k, v] of Object.entries(d.params)) {
       if (NUNCA.includes(k) || k.startsWith('abertura')) continue;
       if (!mesmo && !COMUNS.includes(k)) continue;
-      const c = k === 'modelo_janela' ? { rotulo: 'Modelo', opcoes: config[produto].modelos } : campos.find(x => x.chave === k);
+      const c = campos.find(x => x.chave === k);
       if (!c) continue;
       if (c.opcoes && !c.opcoes.some(o => o[0] === Number(v))) continue; // opção que este produto não tem
       if (String(valores[produto][k]) !== String(v)) copiados.push(c.rotulo.replace(/ \(.*\)$/, ''));
@@ -569,6 +586,10 @@
     // Trocar o modelo da janela de alumínio mostra/esconde a persiana.
     if (produto === 'janela_aluminio' && ev.target.dataset.chave === 'modelo' && ev.type === 'change') {
       if (Number(ev.target.value) === 2) valores.janela_aluminio.persiana = 0;
+      montarFormulario();
+    }
+    if (COM_MODELO.includes(produto) && ev.type === 'change' &&
+        ['madeira', 'linha', 'modelo', 'persiana', 'venezianas'].includes(ev.target.dataset.chave)) {
       montarFormulario();
     }
     clearTimeout(espera);
@@ -631,7 +652,6 @@
   // fundo (ou na folha) troca o modelo. Tudo passa pelos mesmos campos do
   // formulário, então o que se clica aparece no formulário também.
   function campo(chave) {
-    if (chave === 'modelo_janela') return { opcoes: config[produto].modelos };
     return config[produto].campos.find(c => c.chave === chave);
   }
 
@@ -652,9 +672,9 @@
   const ACOES = {
     porta: { fundo: 'modelo', folha: 'modelo', puxador: 'puxador', moldura: 'moldura' },
     porta_interna: { fundo: 'abertura', folha: 'abertura', puxador: 'abertura' },
-    janela: { fundo: 'modelo_janela', moldura: 'moldura', pingadeira: 'pingadeira',
+    janela: { fundo: 'venezianas', moldura: 'moldura', pingadeira: 'pingadeira', persiana: 'abertura_persiana',
               veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' },
-    balcao: { fundo: 'modelo_janela', moldura: 'moldura',
+    balcao: { fundo: 'venezianas', moldura: 'moldura', persiana: 'abertura_persiana',
               veneziana_esquerda: 'abertura_esquerda', veneziana_direita: 'abertura_direita', correr: 'abertura_correr' },
     portinhola: { fundo: 'cor', ferragem: 'dobradica' },
     pantografica: { fundo: 'venezianas', moldura: 'moldura',
@@ -696,7 +716,9 @@
     if (!config || vista !== 'montada') return;
     const grupo = ev.target.closest ? ev.target.closest('[data-parte]') : null;
     const parte = (grupo && grupo.dataset.parte) || 'fundo';
-    const chave = ACOES[produto][parte] || ACOES[produto].fundo;
+    let chave = ACOES[produto][parte] || ACOES[produto].fundo;
+    // Fundo da janela / porta-balcão de correr: veneziana (madeira) ou persiana (alumínio).
+    if (COM_MODELO.includes(produto) && chave === 'venezianas' && ehAluminio(valores[produto])) chave = 'persiana';
     if (PASSOS_ABERTURA[chave]) return ciclarAbertura(chave);
     // Moldura: Branca → Madeira → Não → Branca.
     proximo(chave, chave === 'moldura' ? [1, 2, 0] : null);
