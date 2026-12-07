@@ -66,9 +66,8 @@ module MF
         7 => ['Alumínio preto', [38, 38, 42], :solido]
       }.freeze
 
-      # Opções oferecidas nas listas: alumínio pintado (:solido) saiu — janela
-      # de alumínio é o produto próprio (com/sem persiana, sem veneziana). O
-      # tom 5 continua em TONS_MADEIRA para as esquadrias já desenhadas com ele.
+      # Acabamentos só de madeira: a pantográfica (veneziana de madeira). As
+      # outras esquadrias oferecem TONS_MADEIRA inteiro, alumínio incluído.
       TONS_LISTA = TONS_MADEIRA.reject { |_, (_, _, tipo)| tipo == :solido }.freeze
 
       INTEIRAS = %i[venezianas madeira folhas_correr moldura pingadeira balcao modelo persiana].freeze

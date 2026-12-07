@@ -471,7 +471,7 @@ module MF
                    porta_interna: Porta::Geometria::CAMPOS, pantografica: Pantografica::Geometria::CAMPOS,
                    aluminio3: Aluminio3::Geometria::CAMPOS, janela_aluminio: JanelaAluminio::Geometria::CAMPOS,
                    banheiro: Banheiro::Geometria::CAMPOS, portinhola: Portinhola::Geometria::CAMPOS }
-        campos.each { |k, c| cfg[k][:amostras] = amostras(c, %i[janela balcao].include?(k) ? Formulas::TONS_MADEIRA : Formulas::TONS_LISTA) if cfg[k] }
+        campos.each { |k, c| cfg[k][:amostras] = amostras(c, k == :pantografica ? Formulas::TONS_LISTA : Formulas::TONS_MADEIRA) if cfg[k] }
         cfg
       end
     end

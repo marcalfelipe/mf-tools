@@ -164,8 +164,8 @@ module MF
 
       # "madeira" ou "alumínio" — para o nome da definição.
       def self.tipo_acabamento(tom)
-        _, _, tipo = Formulas::TONS_MADEIRA.fetch(tom.to_i) { [] }
-        tipo == :solido ? 'alumínio' : 'madeira'
+        nome, _, tipo = Formulas::TONS_MADEIRA.fetch(tom.to_i) { [] }
+        tipo == :solido ? nome.downcase : 'madeira' # "alumínio branco" / "alumínio preto"
       end
 
       def self.preencher(ents, plano, model)

@@ -18,7 +18,7 @@ module MF
           largura: ['Largura', 'Largura total (caixaria)', :comprimento],
           altura: ['Altura', 'Altura total (caixaria)', :comprimento],
           profundidade: ['Profundidade', 'Espessura da parede', :comprimento],
-          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JF::TONS_LISTA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
+          madeira: ['Acabamento', 'Acabamento', :lista, "&#{JF::TONS_MADEIRA.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
           vidro: ['Vidro', 'Vidro', :lista, "&#{Formulas::VIDROS.map { |id, (nome, _)| "#{nome}=#{id}" }.join('&')}&"],
           guarnicao_larg: ['GuarnicaoLargura', 'Largura da guarnição (mín. 5)', :comprimento],
           pingadeira: ['Pingadeira', 'Pingadeira (peitoril preto saindo 3 cm)', :lista, '&Sim=1&Não=0&'],
